@@ -1,9 +1,11 @@
 import 'package:bayaa_delivery/core/helpers/logger.dart';
 import 'package:bayaa_delivery/core/local/hive_service_impl.dart';
+import 'package:bayaa_delivery/core/local/session_manager.dart';
 import 'package:bayaa_delivery/core/notifications/messaging_config.dart';
 import 'package:bayaa_delivery/core/routes/app_router.dart';
 import 'package:bayaa_delivery/core/service_locator/service_locator.dart';
 import 'package:bayaa_delivery/core/utils/colors.dart';
+import 'package:bayaa_delivery/firebase_options.dart';
 import 'package:device_preview/device_preview.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -19,18 +21,26 @@ void main() async {
   await ScreenUtil.ensureScreenSize();
   await HiveServiceImpl.init();
   await DI.init();
+  await SessionManager.init();
 
-  // await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Firebase project `bayyaa-supplier` (shared with the other Bayaa apps).
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  } catch (e) {
+    loggerError('Firebase init failed, push notifications are off: $e');
+  }
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]).then((value) {
-    WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
+    WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
       final context =
           AppRouter.router.configuration.navigatorKey.currentContext;
       if (context != null) {
         MessagingConfig.initFirebaseMessaging();
-        FirebaseMessaging.onBackgroundMessage(MessagingConfig.messageHandler);
       } else {
         loggerWarn("Navigator context is not available");
       }

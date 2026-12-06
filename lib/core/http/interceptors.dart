@@ -36,22 +36,41 @@ class AuthInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     final status = err.response?.statusCode;
-    if (status == 401 &&
-        err.requestOptions.extra[_usedStoredTokenKey] == true) {
-      SessionManager.handleUnauthorized();
-    } else if (status == 403) {
-      // Wrong token type for this controller. This is a client bug, not a user error.
-      loggerError(
-        '403 Forbidden (wrong token type?) on ${err.requestOptions.method} ${err.requestOptions.uri}: ${err.response?.data}',
+    if (isSessionExpiry(err)) {
+      // 401: token missing/expired. 403: the store owner or admin suspended
+      // the driver ("حسابك موقوف ..."). Both log out; show the server message.
+      if (status == 403) {
+        loggerError(
+          '403 Forbidden on ${err.requestOptions.method} ${err.requestOptions.uri}: ${err.response?.data}',
+        );
+      }
+      SessionManager.handleUnauthorized(
+        message: status == 403 ? serverMessage(err.response?.data) : null,
       );
     }
     handler.next(err);
   }
 
-  /// Whether a 401 for this request is already handled as "session expired".
-  static bool isSessionExpiry(DioException err) =>
-      err.response?.statusCode == 401 &&
-      err.requestOptions.extra[_usedStoredTokenKey] == true;
+  /// Whether this error is already handled as "logged out" (401 expired token,
+  /// or 403 suspended account) for a request made with the stored token.
+  static bool isSessionExpiry(DioException err) {
+    final status = err.response?.statusCode;
+    return (status == 401 || status == 403) &&
+        err.requestOptions.extra[_usedStoredTokenKey] == true;
+  }
+
+  /// Reads `message` (or ASP.NET's `Message`) from an error body.
+  static String? serverMessage(dynamic data) {
+    if (data is Map) {
+      final msg = data['message'] ?? data['Message'];
+      if (msg != null && msg.toString().trim().isNotEmpty) {
+        return msg.toString();
+      }
+    } else if (data is String && data.trim().isNotEmpty) {
+      return data.trim();
+    }
+    return null;
+  }
 }
 
 /// Retries a request when the TCP connection could not be opened.

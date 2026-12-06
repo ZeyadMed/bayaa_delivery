@@ -478,15 +478,36 @@ final class BaseApiConsumer implements ApiConsumer {
               navigatorKey.currentContext?.showErrorMessage(msg);
               return ValidationFailure(message: msg, errors: [msg]);
             }
+            if (status == 403 && AuthInterceptor.isSessionExpiry(error)) {
+              // Suspended account: AuthInterceptor already logs out and shows
+              // the server message.
+              return UnauthorizedFailure(
+                message:
+                    AuthInterceptor.serverMessage(decoded ?? textMessage) ??
+                    'حسابك موقوف',
+              );
+            }
             if (status == 413) {
               navigatorKey.currentContext?.showErrorMessage(
-                'File size is too large',
+                'حجم الملف كبير',
               );
-              return ServerFailure(message: 'File size is too large');
+              return ServerFailure(message: 'حجم الملف كبير');
             }
             if (status == 404) {
-              // navigatorKey.currentContext?.showErrorMessage('لا توجد نتائج');
-              return NotFoundFailure(message: 'لا توجد نتائج');
+              // Not shown here: callers decide (e.g. "number not registered",
+              // or "order reassigned"). Keep the server's message when sent.
+              return NotFoundFailure(
+                message:
+                    AuthInterceptor.serverMessage(decoded ?? textMessage) ??
+                    'لا توجد نتائج',
+              );
+            }
+            if (status == 429) {
+              final msg =
+                  AuthInterceptor.serverMessage(decoded ?? textMessage) ??
+                  'طلبات كتير ورا بعض، استنى شوية وجرّب تاني';
+              navigatorKey.currentContext?.showErrorMessage(msg);
+              return ValidationFailure(message: msg, errors: [msg]);
             }
             if (status == 407) {
               loggerWarn('APP IS OPENED IN ANOTHER DEVICE');
@@ -566,6 +587,18 @@ final class BaseApiConsumer implements ApiConsumer {
                   'Received invalid status code: ${error.response?.statusCode}',
             );
           }
+        }
+        // Same handling for bodiless responses.
+        if (error.response?.statusCode == 404) {
+          return NotFoundFailure(message: 'لا توجد نتائج');
+        }
+        if (error.response?.statusCode == 429) {
+          const msg = 'طلبات كتير ورا بعض، استنى شوية وجرّب تاني';
+          navigatorKey.currentContext?.showErrorMessage(msg);
+          return ValidationFailure(message: msg, errors: const [msg]);
+        }
+        if (AuthInterceptor.isSessionExpiry(error)) {
+          return UnauthorizedFailure(message: 'انتهت الجلسة');
         }
         return ServerFailure(
           message:

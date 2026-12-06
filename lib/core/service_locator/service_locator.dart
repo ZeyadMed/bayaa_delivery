@@ -1,6 +1,7 @@
 import 'package:bayaa_delivery/core/data_source/generic_data_source.dart';
 import 'package:bayaa_delivery/core/helpers/connectivity_service.dart';
 import 'package:bayaa_delivery/core/helpers/sync_manager.dart';
+import 'package:bayaa_delivery/feature/shared/driver_di.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
@@ -60,5 +61,6 @@ abstract interface class DI {
       () => ConnectivityService.instance,
     );
     await HiveServiceLocator.init(getIt: getIt);
+    DriverDI.init(getIt);
   }
 }

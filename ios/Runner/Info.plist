@@ -6,6 +6,24 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>بنستخدم موقعك عشان العميل يتابع الطلب على الخريطة طول ما انت متاح أو معاك طلبات.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>بنكمّل نبعت موقعك للعميل حتى لو التطبيق في الخلفية، طول ما انت متاح أو معاك طلبات. أول ما تقفل "متاح للشغل" ومايبقاش معاك طلبات بنوقف.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>عشان تصوّر صورتك الشخصية.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>عشان تختار صورتك الشخصية.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>remote-notification</string>
+	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>comgooglemaps</string>
+		<string>tel</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Bayaa Delivery</string>
 	<key>CFBundleExecutable</key>

@@ -1,55 +1,64 @@
 import 'package:bayaa_delivery/core/helpers/logger.dart';
-import 'package:bayaa_delivery/core/local/hive_service_impl.dart';
 import 'package:bayaa_delivery/core/routes/app_router.dart';
 import 'package:bayaa_delivery/core/routes/routes.dart';
 import 'package:bayaa_delivery/extensions/context_extension.dart';
 import 'package:bayaa_delivery/main.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Owns the **Buyer** session: the token used for `api/Buyer/*` requests, the
-/// token that is waiting for OTP confirmation, and clearing everything on
-/// logout / 401. The Talabat customer has its own, separate `TalabatSession`.
+/// Owns the **driver** session (`api/TalabatDriver/*`): the bearer token is
+/// kept in `flutter_secure_storage` and cached in memory so the auth
+/// interceptor can read it synchronously.
 abstract final class SessionManager {
-  /// Token returned by `Buyer/login` that is not persisted until the OTP is
-  /// verified. Requests made during the OTP step use it.
-  static String? _pendingToken;
+  static const FlutterSecureStorage _storage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
+  static const String _tokenKey = 'talabat_driver_token';
+
+  static String? _token;
 
   static final List<Future<void> Function()> _logoutListeners = [];
 
   static bool _handlingUnauthorized = false;
 
-  static void setPendingToken(String token) => _pendingToken = token;
-
-  static String? get _storedToken {
-    final token = HiveServiceImpl.instance.getAccessToken();
-    return (token == null || token.isEmpty) ? null : token;
+  /// Loads the stored token. Call once before `runApp`.
+  static Future<void> init() async {
+    try {
+      final token = await _storage.read(key: _tokenKey);
+      _token = (token == null || token.isEmpty) ? null : token;
+    } catch (e) {
+      // Corrupted keystore (e.g. restored backup): start logged out.
+      loggerError('Reading the driver token failed: $e');
+      _token = null;
+      await _storage.deleteAll();
+    }
   }
 
-  /// True when a confirmed (post-OTP) token is stored.
-  static bool get isLoggedIn => _storedToken != null;
+  /// True when a driver token is stored.
+  static bool get isLoggedIn => _token != null;
 
   /// The token to attach to the next request, if any.
-  static String? get currentToken => _pendingToken ?? _storedToken;
+  static String? get currentToken => _token;
 
-  /// Whether [currentToken] is the persisted one (not the pending OTP one).
-  static bool get isUsingStoredToken =>
-      _pendingToken == null && _storedToken != null;
+  /// Every attached token is the stored one (there is no pending token).
+  static bool get isUsingStoredToken => _token != null;
 
-  /// Persists the pending token after a successful OTP verification.
-  static Future<void> commitPendingToken() async {
-    final token = _pendingToken;
-    if (token == null) return;
-    await HiveServiceImpl.instance.saveAccessToken(token);
-    _pendingToken = null;
+  static Future<void> saveToken(String token) async {
+    _token = token;
+    await _storage.write(key: _tokenKey, value: token);
   }
 
-  /// Registers a callback that runs on Buyer logout.
+  /// Registers a callback that runs on logout (stop location, timers...).
   static void addLogoutListener(Future<void> Function() listener) {
     _logoutListeners.add(listener);
   }
 
   static Future<void> clearSession() async {
-    _pendingToken = null;
-    await HiveServiceImpl.instance.clearAccessToken();
+    _token = null;
+    try {
+      await _storage.delete(key: _tokenKey);
+    } catch (e) {
+      loggerError('Deleting the driver token failed: $e');
+    }
     for (final listener in _logoutListeners) {
       try {
         await listener();
@@ -59,16 +68,22 @@ abstract final class SessionManager {
     }
   }
 
+  /// Logs out and goes back to the login screen.
+  ///
   /// Called by the auth interceptor when a request made with the stored token
-  /// returns 401 (token expired): log out and go back to the mode selector.
-  static Future<void> handleUnauthorized() async {
-    if (_handlingUnauthorized) return;
+  /// returns 401 (expired) or 403 (account suspended by the store owner or
+  /// admin). [message] is the server's message, shown as is.
+  static Future<void> handleUnauthorized({String? message}) async {
+    // Late responses of requests sent before the logout must not repeat it.
+    if (_handlingUnauthorized || !isLoggedIn) return;
     _handlingUnauthorized = true;
     try {
       await clearSession();
-      AppRouter.router.go(Routes.modeSelector);
+      AppRouter.router.go(Routes.login);
       navigatorKey.currentContext?.showErrorMessage(
-        'انتهت الجلسة، من فضلك سجّل الدخول مرة أخرى',
+        (message != null && message.trim().isNotEmpty)
+            ? message
+            : 'انتهت الجلسة، من فضلك سجّل الدخول مرة تانية',
       );
     } finally {
       _handlingUnauthorized = false;

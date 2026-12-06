@@ -1,4 +1,8 @@
 class Routes {
+  // Talabat driver app (lib/feature). `login` and `home` below are shared.
+  static const String otp = '/otp';
+  static String orderDetails(int orderId) => '/order/$orderId';
+
   // Initial routes
   static const String splash = '/';
   static const String welcome = '/welcome';
@@ -65,7 +69,8 @@ class Routes {
   static const String talabatAddressForm = '/talabat-address-form';
   static const String talabatWallet = '/talabat-wallet';
   static const String talabatCheckout = '/talabat-checkout';
-  static String talabatStores(int mainCategoryId) => '/talabat-stores/$mainCategoryId';
+  static String talabatStores(int mainCategoryId) =>
+      '/talabat-stores/$mainCategoryId';
   static String talabatStore(int storeId) => '/talabat-store/$storeId';
   static String talabatOrder(int orderId) => '/talabat-order/$orderId';
 }

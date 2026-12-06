@@ -1,0 +1,86 @@
+{
+  "project_info": {
+    "project_number": "757076732664",
+    "project_id": "bayyaa-supplier",
+    "storage_bucket": "bayyaa-supplier.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:757076732664:android:e18696214f7934419da90d",
+        "android_client_info": {
+          "package_name": "com.example.bayaa_delivery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJRUTmIet9QNGoYJSWbDjDMRQU1M9VGbE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:757076732664:android:81b7b5fc4a50e1469da90d",
+        "android_client_info": {
+          "package_name": "com.theone.bayaa_delivery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJRUTmIet9QNGoYJSWbDjDMRQU1M9VGbE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:757076732664:android:d43f88be9e49fdf19da90d",
+        "android_client_info": {
+          "package_name": "the.one.byahh.buyyer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJRUTmIet9QNGoYJSWbDjDMRQU1M9VGbE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:757076732664:android:ad3bb3f1f2a48d589da90d",
+        "android_client_info": {
+          "package_name": "the.one.byahh.supplier"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAJRUTmIet9QNGoYJSWbDjDMRQU1M9VGbE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
