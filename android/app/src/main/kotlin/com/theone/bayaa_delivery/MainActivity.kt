@@ -1,4 +1,4 @@
-package com.example.bayaa_delivery
+package com.theone.bayaa_delivery
 
 import io.flutter.embedding.android.FlutterActivity
 

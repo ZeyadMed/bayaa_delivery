@@ -7,6 +7,8 @@ class Images {
 
   static const String logo = "assets/images/Group 1.png";
 
+  static const String deliveryLogo = "assets/images/bayaa_delivery_logo.png";
+
   static const String myorder = "assets/DrawerImage/myorder.png";
 
   static const String molkhsaty = "assets/DrawerImage/molokhsat.png";

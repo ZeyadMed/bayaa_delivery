@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/routes/routes.dart';
 import '../../../../core/service_locator/service_locator.dart';
+import '../../../../core/utils/image.dart';
 import '../../../shared/data/driver_api.dart';
 import '../../../shared/widgets/driver_colors.dart';
 import '../logic/login_cubit.dart';
@@ -66,18 +67,10 @@ class _LoginViewState extends State<_LoginView> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Center(
-                      child: Container(
-                        width: 96,
-                        height: 96,
-                        decoration: const BoxDecoration(
-                          color: DriverColors.availableSoft,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.delivery_dining_rounded,
-                          size: 56,
-                          color: DriverColors.available,
-                        ),
+                      child: Image.asset(
+                        Images.deliveryLogo,
+                        width: 220,
+                        semanticLabel: 'بيّاع دليفري',
                       ),
                     ),
                     const SizedBox(height: 24),

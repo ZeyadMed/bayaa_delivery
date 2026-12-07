@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/routes/routes.dart';
 import '../../../../core/service_locator/service_locator.dart';
+import '../../../../core/utils/image.dart';
 import '../../../shared/models/driver_model.dart';
 import '../../../shared/services/location_tracker.dart';
 import '../../../shared/widgets/driver_colors.dart';
@@ -154,6 +155,12 @@ class _Header extends StatelessWidget {
                 ),
             ],
           ),
+        ),
+        const SizedBox(width: 12),
+        Image.asset(
+          Images.deliveryLogo,
+          height: 40,
+          semanticLabel: 'بيّاع دليفري',
         ),
       ],
     );
