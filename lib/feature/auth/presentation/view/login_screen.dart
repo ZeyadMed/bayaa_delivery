@@ -69,7 +69,7 @@ class _LoginViewState extends State<_LoginView> {
                     Center(
                       child: Image.asset(
                         Images.deliveryLogo,
-                        width: 220,
+                        width: 250,
                         semanticLabel: 'بيّاع دليفري',
                       ),
                     ),
