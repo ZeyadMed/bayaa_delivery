@@ -4,9 +4,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 
+import '../../../../core/local/session_manager.dart';
 import '../../../../core/routes/routes.dart';
 import '../../../../core/service_locator/service_locator.dart';
+import '../../../freelance/models/register_args.dart';
 import '../../../shared/data/driver_api.dart';
+import '../../../shared/models/driver_model.dart';
 import '../../../shared/widgets/driver_colors.dart';
 import '../../models/otp_args.dart';
 import '../logic/otp_cubit.dart';
@@ -41,17 +44,44 @@ class _OtpViewState extends State<_OtpView> {
   Widget build(BuildContext context) {
     final cubit = context.read<OtpCubit>();
     final args = cubit.args;
-    return BlocListener<OtpCubit, OtpState>(
-      listener: (context, state) {
-        if (state.loggedIn) {
-          context.go(Routes.home);
-        } else if (state.errorMessage != null) {
-          _codeController.clear();
-          setState(() => _code = '');
-        }
-      },
-      listenWhen: (p, c) =>
-          (c.loggedIn && !p.loggedIn) || c.errorTick != p.errorTick,
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<OtpCubit, OtpState>(
+          listener: (context, state) {
+            if (state.loggedIn) {
+              final freelancePending =
+                  SessionManager.isFreelance &&
+                  state.driver?.status != FreelanceStatus.approved;
+              context.go(
+                freelancePending ? Routes.freelanceStatus : Routes.home,
+              );
+            } else if (state.errorMessage != null) {
+              _codeController.clear();
+              setState(() => _code = '');
+            }
+          },
+          listenWhen: (p, c) =>
+              (c.loggedIn && !p.loggedIn) || c.errorTick != p.errorTick,
+        ),
+        BlocListener<OtpCubit, OtpState>(
+          listenWhen: (p, c) => c.registerTick != p.registerTick,
+          listener: (context, state) => context.pushReplacement(
+            Routes.freelanceRegister,
+            extra: RegisterArgs(
+              phoneNumber: args.phoneNumber,
+              code: state.registerCode!,
+            ),
+          ),
+        ),
+        BlocListener<OtpCubit, OtpState>(
+          listenWhen: (p, c) =>
+              c.suspendedMessage != null && p.suspendedMessage == null,
+          listener: (context, state) => context.go(
+            Routes.freelanceSuspended,
+            extra: state.suspendedMessage,
+          ),
+        ),
+      ],
       child: Scaffold(
         backgroundColor: Colors.white,
         appBar: AppBar(backgroundColor: Colors.white),
@@ -137,14 +167,18 @@ class _OtpViewState extends State<_OtpView> {
                           ),
                         ),
                 ),
-                // Test mode: no SMS yet, every number accepts 000000.
+                // Test mode: no SMS yet. Store drivers accept 000000; the
+                // freelance API sends `devCode`. Never shown in release.
                 if (kDebugMode)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      'وضع التجربة: الكود 000000',
+                      'وضع التجربة: الكود ${args.devCode ?? '000000'}',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: DriverColors.muted),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: DriverColors.muted,
+                      ),
                     ),
                   ),
                 const SizedBox(height: 24),
@@ -171,9 +205,9 @@ class _OtpViewState extends State<_OtpView> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text(
-                            'دخول',
-                            style: TextStyle(
+                        : Text(
+                            cubit.registers ? 'كمّل التسجيل' : 'دخول',
+                            style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
                             ),

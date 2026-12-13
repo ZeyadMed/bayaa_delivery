@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/local/session_manager.dart';
 import '../../../../core/service_locator/service_locator.dart';
 import '../../../../extensions/context_extension.dart';
 import '../../../shared/data/driver_api.dart';
@@ -50,6 +51,19 @@ class _OrderDetailsView extends StatelessWidget {
     await cubit.advance();
   }
 
+  Future<void> _onRelease(BuildContext context, OrderModel order) async {
+    final cubit = context.read<OrderDetailsCubit>();
+    final confirmed = await showConfirmDialogGlobal(
+      title: 'اعتذر عن الطلب',
+      message:
+          'متأكد إنك عايز تعتذر عن طلب #${order.id}؟\n'
+          'الطلب هيرجع متاح لباقي المناديب.',
+      confirmText: 'اعتذر',
+      cancelText: 'رجوع',
+    );
+    if (confirmed) await cubit.release();
+  }
+
   void _leave(BuildContext context) {
     if (context.canPop()) context.pop();
   }
@@ -71,7 +85,7 @@ class _OrderDetailsView extends StatelessWidget {
           listenWhen: (p, c) => c.doneTick != p.doneTick,
           listener: (context, state) {
             context.showSuccessMessage(state.doneMessage ?? 'تمام');
-            if (state.justDelivered) _leave(context);
+            if (state.isFinished) _leave(context);
           },
         ),
       ],
@@ -110,6 +124,9 @@ class _OrderDetailsView extends StatelessWidget {
                     order: order,
                     isUpdating: state.isUpdating,
                     onPressed: () => _onAction(context, order),
+                    onRelease: SessionManager.isFreelance
+                        ? () => _onRelease(context, order)
+                        : null,
                   ),
             body: () {
               if (order == null) {
@@ -557,7 +574,10 @@ class _TimelineSection extends StatelessWidget {
       title: 'مراحل الطلب',
       child: Column(
         children: [
-          step('اتبعتلك', order.assignedAt),
+          step(
+            SessionManager.isFreelance ? 'قبلته' : 'اتبعتلك',
+            order.assignedAt,
+          ),
           step('استلمته من الفرع', order.pickedUpAt),
           step('اتسلّم للعميل', order.deliveredAt),
         ],

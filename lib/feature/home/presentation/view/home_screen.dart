@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/local/session_manager.dart';
 import '../../../../core/routes/routes.dart';
 import '../../../../core/service_locator/service_locator.dart';
 import '../../../../core/utils/image.dart';
+import '../../../freelance/presentation/logic/available_orders_cubit.dart';
+import '../../../freelance/presentation/view/freelance_orders_sliver.dart';
 import '../../../shared/models/driver_model.dart';
 import '../../../shared/services/location_tracker.dart';
 import '../../../shared/widgets/driver_colors.dart';
@@ -26,6 +29,8 @@ class HomeScreen extends StatelessWidget {
     await Future.wait([
       context.read<HomeCubit>().load(),
       context.read<ActiveOrdersCubit>().load(silent: true),
+      if (SessionManager.isFreelance)
+        context.read<AvailableOrdersCubit>().load(),
     ]);
   }
 
@@ -85,16 +90,23 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SliverPadding(
-                padding: EdgeInsets.fromLTRB(16, 22, 16, 10),
-                sliver: SliverToBoxAdapter(
-                  child: Text(
-                    'طلباتك الحالية',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              if (SessionManager.isFreelance)
+                const FreelanceOrdersSliver()
+              else ...const [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16, 22, 16, 10),
+                  sliver: SliverToBoxAdapter(
+                    child: Text(
+                      'طلباتك الحالية',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              const _ActiveOrdersSliver(),
+                ActiveOrdersSliver(),
+              ],
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ),
@@ -143,9 +155,11 @@ class _Header extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              if (d?.vendorName != null)
+              if (SessionManager.isFreelance || d?.vendorName != null)
                 Text(
-                  'شغال مع ${d!.vendorName}',
+                  SessionManager.isFreelance
+                      ? 'دليفري حر'
+                      : 'شغال مع ${d!.vendorName}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -167,8 +181,12 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _ActiveOrdersSliver extends StatelessWidget {
-  const _ActiveOrdersSliver();
+/// Orders with the driver now. Public: the freelance "طلباتي" tab uses it.
+class ActiveOrdersSliver extends StatelessWidget {
+  const ActiveOrdersSliver({super.key, this.emptySubtitle});
+
+  /// Replaces the store-driver hint of the empty state.
+  final String? emptySubtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -199,7 +217,9 @@ class _ActiveOrdersSliver extends StatelessWidget {
             child: MessageView(
               icon: Icons.inventory_2_outlined,
               title: 'مفيش طلبات معاك دلوقتي',
-              subtitle: available
+              subtitle: emptySubtitle != null
+                  ? emptySubtitle!
+                  : available
                   ? 'أول ما المحل يبعتلك طلب هيظهر هنا'
                   : 'شغّل "متاح للشغل" عشان المحل يقدر يبعتلك طلبات',
             ),

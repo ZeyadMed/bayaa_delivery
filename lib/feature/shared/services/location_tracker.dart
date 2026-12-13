@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../core/helpers/logger.dart';
+import '../../../core/local/session_manager.dart';
 import '../data/driver_api.dart';
 
 /// Result of [DriverLocationTracker.ensurePermission].
@@ -107,6 +108,45 @@ class DriverLocationTracker {
     }
   }
 
+  /// The driver's position for a request that needs it now (freelance
+  /// `orders/available`): the tracked one when fresh, else a new fix. Never
+  /// asks for permission; null when not allowed or no fix within 10 s.
+  Future<Position?> currentPosition() async {
+    final last = _lastPosition;
+    if (last != null &&
+        DateTime.now().difference(last.timestamp) <
+            const Duration(minutes: 2)) {
+      return last;
+    }
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        access.value = LocationAccess.serviceDisabled;
+        return null;
+      }
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.always &&
+          permission != LocationPermission.whileInUse) {
+        access.value = permission == LocationPermission.deniedForever
+            ? LocationAccess.deniedForever
+            : LocationAccess.denied;
+        return null;
+      }
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+    } catch (e) {
+      loggerError('Getting the current position failed: $e');
+      try {
+        return await Geolocator.getLastKnownPosition();
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+
   void stop() {
     _timer?.cancel();
     _timer = null;
@@ -136,10 +176,13 @@ class DriverLocationTracker {
         accuracy: LocationAccuracy.high,
         distanceFilter: 0,
         intervalDuration: const Duration(seconds: 10),
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'بنبعت موقعك للعميل',
-          notificationText:
-              'طول ما انت متاح أو معاك طلبات، العميل بيتابع مكانك على الخريطة',
+        foregroundNotificationConfig: ForegroundNotificationConfig(
+          notificationTitle: SessionManager.isFreelance
+              ? 'بنبعت موقعك'
+              : 'بنبعت موقعك للعميل',
+          notificationText: SessionManager.isFreelance
+              ? 'طول ما انت متاح أو معاك طلبات، بيوصلك الطلبات القريبة منك والعميل بيتابعك'
+              : 'طول ما انت متاح أو معاك طلبات، العميل بيتابع مكانك على الخريطة',
           notificationChannelName: 'موقع المندوب',
           enableWakeLock: true,
           setOngoing: true,
@@ -166,9 +209,9 @@ class DriverLocationTracker {
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.location_on, size: 40, color: Colors.green),
         title: const Text('محتاجين نعرف موقعك'),
-        content: const Text(
+        content: Text(
           'طول ما انت "متاح للشغل" أو معاك طلبات، التطبيق بيبعت موقعك كل 30 ثانية '
-          'عشان العميل يتابع الطلب على الخريطة.\n\n'
+          '${SessionManager.isFreelance ? 'عشان توصلك الطلبات القريبة منك والعميل يتابع الطلب على الخريطة.' : 'عشان العميل يتابع الطلب على الخريطة.'}\n\n'
           'التطبيق هيفضل يبعت الموقع حتى لو قفلته أو فتحت تطبيق تاني، '
           'وهيظهر إشعار ثابت يعرّفك إن الموقع شغال. '
           'أول ما تقفل "متاح للشغل" ومايبقاش معاك طلبات، بيقف خالص.',

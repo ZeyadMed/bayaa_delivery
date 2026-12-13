@@ -11,9 +11,9 @@
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 		<string>بنكمّل نبعت موقعك للعميل حتى لو التطبيق في الخلفية، طول ما انت متاح أو معاك طلبات. أول ما تقفل "متاح للشغل" ومايبقاش معاك طلبات بنوقف.</string>
 		<key>NSCameraUsageDescription</key>
-		<string>عشان تصوّر صورتك الشخصية.</string>
+		<string>عشان تصوّر صورتك الشخصية وورقك (البطاقة والرخص والمكنة) وانت بتسجّل.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>عشان تختار صورتك الشخصية.</string>
+		<string>عشان تختار صورتك الشخصية وصور ورقك (البطاقة والرخص والمكنة) وانت بتسجّل.</string>
 		<key>UIBackgroundModes</key>
 		<array>
 			<string>location</string>

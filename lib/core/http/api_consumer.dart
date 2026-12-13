@@ -476,7 +476,11 @@ final class BaseApiConsumer implements ApiConsumer {
                 return UnauthorizedFailure(message: msg);
               }
               navigatorKey.currentContext?.showErrorMessage(msg);
-              return ValidationFailure(message: msg, errors: [msg]);
+              return ValidationFailure(
+                message: msg,
+                errors: [msg],
+                statusCode: 401,
+              );
             }
             if (status == 403 && AuthInterceptor.isSessionExpiry(error)) {
               // Suspended account: AuthInterceptor already logs out and shows
@@ -488,9 +492,7 @@ final class BaseApiConsumer implements ApiConsumer {
               );
             }
             if (status == 413) {
-              navigatorKey.currentContext?.showErrorMessage(
-                'حجم الملف كبير',
-              );
+              navigatorKey.currentContext?.showErrorMessage('حجم الملف كبير');
               return ServerFailure(message: 'حجم الملف كبير');
             }
             if (status == 404) {
@@ -507,7 +509,11 @@ final class BaseApiConsumer implements ApiConsumer {
                   AuthInterceptor.serverMessage(decoded ?? textMessage) ??
                   'طلبات كتير ورا بعض، استنى شوية وجرّب تاني';
               navigatorKey.currentContext?.showErrorMessage(msg);
-              return ValidationFailure(message: msg, errors: [msg]);
+              return ValidationFailure(
+                message: msg,
+                errors: [msg],
+                statusCode: 429,
+              );
             }
             if (status == 407) {
               loggerWarn('APP IS OPENED IN ANOTHER DEVICE');
@@ -517,8 +523,12 @@ final class BaseApiConsumer implements ApiConsumer {
               return PaymentFailure(message: error.message ?? "");
             }
             if (status == 409) {
-              loggerWarn('VERIFYERROR');
-              return VerifyOTPFailure(message: 'خطأ في التحقق من الكود');
+              // Not shown here: the caller decides (e.g. "الطلب ده اتاخد").
+              return ConflictFailure(
+                message:
+                    AuthInterceptor.serverMessage(decoded ?? textMessage) ??
+                    'للأسف الطلب ده اتاخد',
+              );
             }
 
             String? message =
@@ -573,7 +583,11 @@ final class BaseApiConsumer implements ApiConsumer {
             if (message != null && message.isNotEmpty) {
               navigatorKey.currentContext?.showErrorMessage(message);
               if (status >= 400 && status < 500) {
-                return ValidationFailure(message: message, errors: [message]);
+                return ValidationFailure(
+                  message: message,
+                  errors: [message],
+                  statusCode: status,
+                );
               }
               return ServerFailure(message: message);
             }
@@ -591,6 +605,9 @@ final class BaseApiConsumer implements ApiConsumer {
         // Same handling for bodiless responses.
         if (error.response?.statusCode == 404) {
           return NotFoundFailure(message: 'لا توجد نتائج');
+        }
+        if (error.response?.statusCode == 409) {
+          return ConflictFailure(message: 'للأسف الطلب ده اتاخد');
         }
         if (error.response?.statusCode == 429) {
           const msg = 'طلبات كتير ورا بعض، استنى شوية وجرّب تاني';

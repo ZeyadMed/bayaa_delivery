@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/local/session_manager.dart';
+import '../../../../core/routes/routes.dart';
 import '../../../../core/service_locator/service_locator.dart';
 import '../../../../core/widgets/tabs_back_handler.dart';
 import '../../../../extensions/context_extension.dart';
+import '../../../freelance/data/freelance_api.dart';
+import '../../../freelance/presentation/logic/available_orders_cubit.dart';
 import '../../../history/presentation/logic/history_cubit.dart';
 import '../../../history/presentation/view/history_screen.dart';
 import '../../../home/presentation/logic/active_orders_cubit.dart';
@@ -18,8 +23,9 @@ import '../../../shared/widgets/driver_colors.dart';
 /// Logged-in area: الرئيسية / السجل / حسابي.
 ///
 /// Owns the cubits shared by the tabs, polls the active orders every 20s
-/// while the app is in the foreground, and starts/stops location tracking
-/// (available **or** carrying orders).
+/// (and, for a freelance driver, the available orders every 15s) while the
+/// app is in the foreground, and starts/stops location tracking (available
+/// **or** carrying orders).
 class DriverShell extends StatelessWidget {
   const DriverShell({super.key});
 
@@ -35,6 +41,13 @@ class DriverShell extends StatelessWidget {
             ..startPolling(),
         ),
         BlocProvider(create: (_) => HistoryCubit(api)),
+        if (SessionManager.isFreelance)
+          BlocProvider(
+            create: (_) => AvailableOrdersCubit(
+              getIt<FreelanceApi>(),
+              getIt<DriverLocationTracker>(),
+            )..startPolling(),
+          ),
       ],
       child: const _ShellView(),
     );
@@ -66,10 +79,20 @@ class _ShellViewState extends State<_ShellView> {
       ..load(silent: true)
       ..startPolling();
     context.read<HomeCubit>().refreshStats();
+    if (SessionManager.isFreelance) {
+      context.read<AvailableOrdersCubit>()
+        ..load(silent: true)
+        ..startPolling();
+    }
   }
 
   /// Location keeps going in the background; list polling doesn't.
-  void _onPause() => context.read<ActiveOrdersCubit>().stopPolling();
+  void _onPause() {
+    context.read<ActiveOrdersCubit>().stopPolling();
+    if (SessionManager.isFreelance) {
+      context.read<AvailableOrdersCubit>().stopPolling();
+    }
+  }
 
   @override
   void dispose() {
@@ -114,6 +137,36 @@ class _ShellViewState extends State<_ShellView> {
               p.status != c.status || p.orders.isEmpty != c.orders.isEmpty,
           listener: (_, _) => _syncTracking(),
         ),
+        if (SessionManager.isFreelance) ...[
+          // Available orders are requested only while "متاح للشغل" is on.
+          BlocListener<HomeCubit, HomeState>(
+            listenWhen: (p, c) =>
+                p.isAvailable != c.isAvailable ||
+                (p.driver == null && p.stats == null) !=
+                    (c.driver == null && c.stats == null),
+            listener: (context, home) {
+              if (home.driver == null && home.stats == null) return;
+              context.read<AvailableOrdersCubit>().setAvailable(
+                home.isAvailable,
+              );
+            },
+          ),
+          BlocListener<AvailableOrdersCubit, AvailableOrdersState>(
+            listenWhen: (p, c) => p.noticeTick != c.noticeTick,
+            listener: (context, state) {
+              if (state.notice != null) context.showErrorMessage(state.notice!);
+            },
+          ),
+          BlocListener<AvailableOrdersCubit, AvailableOrdersState>(
+            listenWhen: (p, c) => p.acceptedTick != c.acceptedTick,
+            listener: (context, state) {
+              final order = state.accepted;
+              if (order == null) return;
+              context.showSuccessMessage('الطلب #${order.id} بقى معاك');
+              context.push(Routes.orderDetails(order.id), extra: order);
+            },
+          ),
+        ],
         BlocListener<HomeCubit, HomeState>(
           listenWhen: (p, c) => p.messageTick != c.messageTick,
           listener: (context, state) {

@@ -43,6 +43,16 @@ class AuthInterceptor extends Interceptor {
         loggerError(
           '403 Forbidden on ${err.requestOptions.method} ${err.requestOptions.uri}: ${err.response?.data}',
         );
+        // Freelance: 403 also means "not Approved (yet)". The freelance
+        // feature checks the profile and routes by status instead.
+        final onForbidden = SessionManager.onFreelanceForbidden;
+        if (SessionManager.isFreelance && onForbidden != null) {
+          onForbidden(
+            serverMessage(err.response?.data),
+            err.requestOptions.path,
+          );
+          return handler.next(err);
+        }
       }
       SessionManager.handleUnauthorized(
         message: status == 403 ? serverMessage(err.response?.data) : null,

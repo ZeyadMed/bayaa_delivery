@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../../core/local/session_manager.dart';
 import '../../../../../core/service_locator/service_locator.dart';
 import '../../../../shared/services/location_tracker.dart';
 import '../../../../shared/widgets/driver_colors.dart';
@@ -23,10 +24,13 @@ class LocationStatusBar extends StatelessWidget {
       listenable: Listenable.merge([tracker.isTracking, tracker.access]),
       builder: (context, _) {
         if (!shouldTrack) return const SizedBox.shrink();
+        final freelance = SessionManager.isFreelance;
         if (tracker.isTracking.value) {
-          return const _Bar(
+          return _Bar(
             icon: Icons.my_location,
-            text: 'بنبعت موقعك للعميل كل 30 ثانية',
+            text: freelance
+                ? 'بنبعت موقعك كل 30 ثانية عشان توصلك الطلبات القريبة'
+                : 'بنبعت موقعك للعميل كل 30 ثانية',
             color: DriverColors.available,
             background: DriverColors.availableSoft,
           );
@@ -35,14 +39,21 @@ class LocationStatusBar extends StatelessWidget {
         if (access == null) return const SizedBox.shrink();
         final (String text, String action) = switch (access) {
           LocationAccess.serviceDisabled => (
-            'الـ GPS مقفول، العميل مش هيشوف مكانك',
+            freelance
+                ? 'الـ GPS مقفول، مش هتوصلك طلبات'
+                : 'الـ GPS مقفول، العميل مش هيشوف مكانك',
             'افتح الـ GPS',
           ),
           LocationAccess.deniedForever => (
             'التطبيق ممنوع من الموقع، اسمح بيه من الإعدادات',
             'الإعدادات',
           ),
-          _ => ('محتاجين إذن الموقع عشان العميل يتابعك', 'اسمح'),
+          _ => (
+            freelance
+                ? 'محتاجين إذن الموقع عشان توصلك الطلبات القريبة'
+                : 'محتاجين إذن الموقع عشان العميل يتابعك',
+            'اسمح',
+          ),
         };
         return _Bar(
           icon: Icons.location_off_outlined,

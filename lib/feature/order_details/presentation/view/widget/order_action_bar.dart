@@ -10,11 +10,15 @@ class OrderActionBar extends StatelessWidget {
     required this.order,
     required this.isUpdating,
     required this.onPressed,
+    this.onRelease,
   });
 
   final OrderModel order;
   final bool isUpdating;
   final VoidCallback onPressed;
+
+  /// Freelance: "اعتذر عن الطلب", shown only before pickup.
+  final VoidCallback? onRelease;
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +133,21 @@ class OrderActionBar extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          if (onRelease != null && order.canPickUp)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: DriverColors.danger,
+                ),
+                onPressed: isUpdating ? null : onRelease,
+                icon: const Icon(Icons.undo, size: 18),
+                label: const Text(
+                  'اعتذر عن الطلب',
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),

@@ -37,9 +37,27 @@ class OrderDelivered extends DriverEvent {
   const OrderDelivered(this.orderId);
 }
 
+/// Freelance: the driver backed out of this order before pickup (so it
+/// leaving the active list is expected).
+class OrderReleased extends DriverEvent {
+  final int orderId;
+
+  const OrderReleased(this.orderId);
+}
+
 /// Profile data changed (photo...).
 class ProfileChanged extends DriverEvent {
   const ProfileChanged();
+}
+
+/// Freelance push "طلب توصيل متاح": reload the available orders.
+class AvailableOrdersChanged extends DriverEvent {
+  const AvailableOrdersChanged();
+}
+
+/// Freelance: open the "طلبات متاحة" tab (a "طلب توصيل متاح" push was tapped).
+class ShowAvailableOrders extends DriverEvent {
+  const ShowAvailableOrders();
 }
 
 abstract final class DriverEvents {

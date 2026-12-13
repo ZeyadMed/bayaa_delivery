@@ -4,9 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/helpers/image_picker_helper.dart';
+import '../../../../core/local/session_manager.dart';
 import '../../../../core/routes/routes.dart';
 import '../../../../core/service_locator/service_locator.dart';
 import '../../../../extensions/context_extension.dart';
+import '../../../freelance/models/freelance_document.dart';
 import '../../../home/presentation/logic/home_cubit.dart';
 import '../../../shared/data/driver_api.dart';
 import '../../../shared/models/driver_model.dart';
@@ -16,7 +18,7 @@ import '../../../shared/widgets/state_views.dart';
 import '../logic/profile_cubit.dart';
 
 /// Photo, vehicle, store, logout. Name, phone and vehicle are read-only: the
-/// store owner edits them.
+/// store owner edits them (freelance: the admin; their documents are shown).
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -41,7 +43,7 @@ class _ProfileView extends StatelessWidget {
     );
     if (!confirmed || !context.mounted) return;
     await context.read<ProfileCubit>().logout();
-    if (context.mounted) context.go(Routes.login);
+    if (context.mounted) context.go(Routes.start);
   }
 
   @override
@@ -97,11 +99,24 @@ class _ProfileView extends StatelessWidget {
                           value: driver.phoneNumber,
                           ltr: true,
                         ),
-                        _InfoRow(
-                          icon: Icons.storefront_outlined,
-                          label: 'شغال مع',
-                          value: driver.vendorName ?? '-',
-                        ),
+                        if (SessionManager.isFreelance) ...[
+                          _InfoRow(
+                            icon: Icons.badge_outlined,
+                            label: 'الرقم القومي',
+                            value: driver.nationalId ?? '-',
+                            ltr: true,
+                          ),
+                          _InfoRow(
+                            icon: Icons.verified_user_outlined,
+                            label: 'الحساب',
+                            value: 'دليفري حر • ${driver.status?.label ?? '-'}',
+                          ),
+                        ] else
+                          _InfoRow(
+                            icon: Icons.storefront_outlined,
+                            label: 'شغال مع',
+                            value: driver.vendorName ?? '-',
+                          ),
                       ],
                     ),
                   ),
@@ -123,13 +138,24 @@ class _ProfileView extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (SessionManager.isFreelance &&
+                      driver.documents != null) ...[
+                    const SizedBox(height: 12),
+                    _DocumentsSection(driver: driver),
+                  ],
                   const SizedBox(height: 8),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Text(
-                      'الاسم والموبايل وبيانات العربية صاحب المحل هو اللي بيعدّلها. '
-                      'لو فيه حاجة غلط كلّمه.',
-                      style: TextStyle(fontSize: 12, color: DriverColors.muted),
+                      SessionManager.isFreelance
+                          ? 'حسابك متراجع ومفعّل، فلو محتاج تعدّل بياناتك أو صورك '
+                                'تواصل مع الإدارة.'
+                          : 'الاسم والموبايل وبيانات العربية صاحب المحل هو اللي بيعدّلها. '
+                                'لو فيه حاجة غلط كلّمه.',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: DriverColors.muted,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -205,46 +231,49 @@ class _AvatarHeader extends StatelessWidget {
                     )
                   : null,
             ),
-            PositionedDirectional(
-              bottom: 0,
-              end: 0,
-              child: BlocBuilder<ProfileCubit, ProfileState>(
-                buildWhen: (p, c) => p.isUploading != c.isUploading,
-                builder: (context, state) => Material(
-                  color: DriverColors.available,
-                  shape: const CircleBorder(
-                    side: BorderSide(color: Colors.white, width: 3),
-                  ),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: state.isUploading
-                        ? null
-                        : () => ImagePickerHelper.showImagePicker(context, (
-                            file,
-                          ) {
-                            if (file != null) cubit.updateImage(file);
-                          }),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: state.isUploading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
+            // The freelance API has no photo endpoint (PUT documents is for
+            // accounts under review only).
+            if (!SessionManager.isFreelance)
+              PositionedDirectional(
+                bottom: 0,
+                end: 0,
+                child: BlocBuilder<ProfileCubit, ProfileState>(
+                  buildWhen: (p, c) => p.isUploading != c.isUploading,
+                  builder: (context, state) => Material(
+                    color: DriverColors.available,
+                    shape: const CircleBorder(
+                      side: BorderSide(color: Colors.white, width: 3),
+                    ),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: state.isUploading
+                          ? null
+                          : () => ImagePickerHelper.showImagePicker(context, (
+                              file,
+                            ) {
+                              if (file != null) cubit.updateImage(file);
+                            }),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: state.isUploading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.camera_alt,
+                                size: 18,
                                 color: Colors.white,
                               ),
-                            )
-                          : const Icon(
-                              Icons.camera_alt,
-                              size: 18,
-                              color: Colors.white,
-                            ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -258,6 +287,89 @@ class _AvatarHeader extends StatelessWidget {
             style: TextStyle(color: DriverColors.danger),
           ),
       ],
+    );
+  }
+}
+
+/// Freelance: the uploaded documents, read-only. Tap to see one full size.
+class _DocumentsSection extends StatelessWidget {
+  const _DocumentsSection({required this.driver});
+
+  final DriverModel driver;
+
+  @override
+  Widget build(BuildContext context) {
+    final docs = [
+      for (final doc in FreelanceDocument.values)
+        if (doc != FreelanceDocument.personalPhoto && doc.urlOf(driver) != null)
+          (label: doc.label, url: doc.urlOf(driver)!),
+    ];
+    return SectionCard(
+      title: 'الورق',
+      child: GridView.count(
+        crossAxisCount: 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: .85,
+        children: [
+          for (final d in docs)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (ctx) => Dialog(
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      InteractiveViewer(
+                        child: CachedNetworkImage(imageUrl: d.url),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          d.label,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: CachedNetworkImage(
+                        imageUrl: d.url,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, _, _) => const ColoredBox(
+                          color: DriverColors.background,
+                          child: Icon(
+                            Icons.broken_image_outlined,
+                            color: DriverColors.muted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    d.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -4,6 +4,9 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/http/failure.dart';
+import '../../../../core/local/session_manager.dart';
+import '../../../../core/service_locator/service_locator.dart';
+import '../../../freelance/data/freelance_api.dart';
 import '../../../shared/data/driver_api.dart';
 import '../../../shared/models/order_model.dart';
 import '../../../shared/services/driver_events.dart';
@@ -20,6 +23,9 @@ class OrderDetailsState extends Equatable {
   /// Set after a successful status change, shown when [doneTick] changes.
   final String? doneMessage;
   final bool justDelivered;
+
+  /// Freelance: the driver backed out of the order.
+  final bool justReleased;
   final int doneTick;
 
   const OrderDetailsState({
@@ -30,8 +36,12 @@ class OrderDetailsState extends Equatable {
     this.removedMessage,
     this.doneMessage,
     this.justDelivered = false,
+    this.justReleased = false,
     this.doneTick = 0,
   });
+
+  /// Leave the screen after the [doneMessage].
+  bool get isFinished => justDelivered || justReleased;
 
   OrderDetailsState copyWith({
     OrderModel? order,
@@ -42,6 +52,7 @@ class OrderDetailsState extends Equatable {
     String? removedMessage,
     String? doneMessage,
     bool? justDelivered,
+    bool? justReleased,
     int? doneTick,
   }) => OrderDetailsState(
     order: order ?? this.order,
@@ -51,6 +62,7 @@ class OrderDetailsState extends Equatable {
     removedMessage: removedMessage ?? this.removedMessage,
     doneMessage: doneMessage ?? this.doneMessage,
     justDelivered: justDelivered ?? this.justDelivered,
+    justReleased: justReleased ?? this.justReleased,
     doneTick: doneTick ?? this.doneTick,
   );
 
@@ -63,6 +75,7 @@ class OrderDetailsState extends Equatable {
     removedMessage,
     doneMessage,
     justDelivered,
+    justReleased,
     doneTick,
   ];
 }
@@ -77,8 +90,9 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     });
   }
 
-  static const String _reassignedMessage =
-      'الطلب ده اتسحب منك واتحوّل لمندوب تاني';
+  static String get _reassignedMessage => SessionManager.isFreelance
+      ? 'الطلب ده مبقاش معاك'
+      : 'الطلب ده اتسحب منك واتحوّل لمندوب تاني';
 
   final DriverApi _api;
   final int orderId;
@@ -143,6 +157,37 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
         );
         // The response may not include the order: fetch the fresh one.
         if (updated == null && !delivered) await load();
+      },
+    );
+  }
+
+  /// Freelance: "اعتذر عن الطلب", before pickup only (400 after).
+  Future<void> release() async {
+    final order = state.order;
+    if (order == null || !order.canPickUp || state.isUpdating) return;
+    emit(state.copyWith(isUpdating: true, clearError: true));
+    final result = await getIt<FreelanceApi>().releaseOrder(orderId);
+    if (isClosed) return;
+    await result.fold(
+      (failure) async {
+        if (failure is NotFoundFailure) {
+          _markRemoved(null, notify: true);
+          return;
+        }
+        // 400 (already picked up) was shown by ApiConsumer.
+        emit(state.copyWith(isUpdating: false));
+        await load();
+      },
+      (message) async {
+        emit(
+          state.copyWith(
+            isUpdating: false,
+            justReleased: true,
+            doneMessage: message ?? 'تمام، اعتذرت عن الطلب',
+            doneTick: state.doneTick + 1,
+          ),
+        );
+        DriverEvents.emit(OrderReleased(orderId));
       },
     );
   }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/local/session_manager.dart';
 import '../../../shared/data/driver_api.dart';
 import '../../../shared/models/order_model.dart';
 import '../../../shared/services/driver_events.dart';
@@ -68,7 +69,8 @@ class ActiveOrdersCubit extends Cubit<ActiveOrdersState> {
   Timer? _pollTimer;
   bool _loading = false;
 
-  /// Orders this device delivered: them leaving the list is expected.
+  /// Orders this device delivered (or released): them leaving the list is
+  /// expected.
   final Set<int> _deliveredHere = {};
 
   static const Duration pollInterval = Duration(seconds: 20);
@@ -113,7 +115,11 @@ class ActiveOrdersCubit extends Cubit<ActiveOrdersState> {
         String? notice;
         var warning = false;
         if (removed.isNotEmpty) {
-          notice = removed.length == 1
+          notice = SessionManager.isFreelance
+              ? (removed.length == 1
+                    ? 'الطلب #${removed.first} اتشال من طلباتك'
+                    : '${removed.length} طلبات اتشالت من طلباتك')
+              : removed.length == 1
               ? 'المحل سحب منك طلب #${removed.first}'
               : 'المحل سحب منك ${removed.length} طلبات';
           warning = true;
@@ -164,12 +170,14 @@ class ActiveOrdersCubit extends Cubit<ActiveOrdersState> {
           );
         }
         load(silent: true);
-      case OrderDelivered(:final orderId):
+      case OrderDelivered(:final orderId) || OrderReleased(:final orderId):
         _deliveredHere.add(orderId);
         load(silent: true);
       case NewOrderAssigned() || OrdersChanged():
         load(silent: true);
-      case ProfileChanged():
+      case ProfileChanged() ||
+          AvailableOrdersChanged() ||
+          ShowAvailableOrders():
         break;
     }
   }

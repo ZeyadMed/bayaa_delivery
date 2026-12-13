@@ -3,6 +3,18 @@ class Routes {
   static const String otp = '/otp';
   static String orderDetails(int orderId) => '/order/$orderId';
 
+  /// Entry screen: "مندوب تبع محل" or "دليفري حر".
+  static const String start = '/start';
+
+  // Freelance driver (دليفري حر)
+  static const String freelanceRegister = '/freelance/register';
+
+  /// Routes a freelance account by status: Pending / Rejected screens, or
+  /// home when Approved. Also the app start screen in freelance mode.
+  static const String freelanceStatus = '/freelance/status';
+  static const String freelanceDocuments = '/freelance/documents';
+  static const String freelanceSuspended = '/freelance/suspended';
+
   // Initial routes
   static const String splash = '/';
   static const String welcome = '/welcome';

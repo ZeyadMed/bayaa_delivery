@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/local/session_manager.dart';
 import '../../../../core/routes/routes.dart';
 import '../../../../core/service_locator/service_locator.dart';
 import '../../../../core/utils/image.dart';
@@ -10,7 +11,8 @@ import '../../../shared/data/driver_api.dart';
 import '../../../shared/widgets/driver_colors.dart';
 import '../logic/login_cubit.dart';
 
-/// Phone number step. There's no sign-up: the store owner creates drivers.
+/// Phone number step. Store drivers can't sign up (the store owner creates
+/// them); a new freelance number goes on to the registration form.
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
@@ -83,12 +85,34 @@ class _LoginViewState extends State<_LoginView> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'سجّل دخولك برقم الموبايل اللي المحل سجّلك بيه',
+                    Text(
+                      SessionManager.isFreelance
+                          ? 'ادخل برقم موبايلك، ولو أول مرة هنعملك حساب دليفري حر'
+                          : 'سجّل دخولك برقم الموبايل اللي المحل سجّلك بيه',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: DriverColors.muted),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: DriverColors.muted,
+                      ),
                     ),
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: () => context.canPop()
+                            ? context.pop()
+                            : context.go(Routes.start),
+                        icon: Icon(
+                          SessionManager.isFreelance
+                              ? Icons.two_wheeler
+                              : Icons.storefront_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          '${SessionManager.isFreelance ? 'دليفري حر' : 'مندوب تبع محل'} • غيّر',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
                     Directionality(
                       textDirection: TextDirection.ltr,
                       child: TextFormField(

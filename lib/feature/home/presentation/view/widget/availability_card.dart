@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../../core/local/session_manager.dart';
 import '../../../../shared/widgets/driver_colors.dart';
 
 /// The big "متاح للشغل" switch (green when on).
@@ -19,11 +20,16 @@ class AvailabilityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final freelance = SessionManager.isFreelance;
     final subtitle = isAvailable
-        ? 'المحل يقدر يبعتلك طلبات دلوقتي'
+        ? (freelance
+              ? 'هيوصلك إشعار بالطلبات القريبة منك'
+              : 'المحل يقدر يبعتلك طلبات دلوقتي')
         : activeOrders > 0
         ? 'مش هيوصلك طلبات جديدة، كمّل الـ $activeOrders اللي معاك'
-        : 'شغّله عشان المحل يقدر يبعتلك طلبات';
+        : (freelance
+              ? 'شغّله عشان تشوف الطلبات القريبة وتقبلها'
+              : 'شغّله عشان المحل يقدر يبعتلك طلبات');
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),

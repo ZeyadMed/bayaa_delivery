@@ -4,6 +4,8 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/http/either.dart';
+import '../../../../core/local/session_manager.dart';
+import '../../../freelance/services/freelance_session.dart';
 import '../../../shared/data/driver_api.dart';
 import '../../../shared/models/driver_model.dart';
 import '../../../shared/models/driver_stats_model.dart';
@@ -74,10 +76,13 @@ class HomeCubit extends Cubit<HomeState> {
       switch (event) {
         case ProfileChanged():
           loadProfile();
+        case AvailableOrdersChanged() || ShowAvailableOrders():
+          break;
         case OrdersChanged() ||
             NewOrderAssigned() ||
             OrderRemoved() ||
-            OrderDelivered():
+            OrderDelivered() ||
+            OrderReleased():
           refreshStats();
       }
     });
@@ -95,11 +100,17 @@ class HomeCubit extends Cubit<HomeState> {
   Future<void> loadProfile() async {
     final result = await _api.getProfile();
     if (isClosed) return;
-    result.fold((failure) {
-      if (state.driver == null) {
-        emit(state.copyWith(errorMessage: failure.message));
-      }
-    }, (driver) => emit(state.copyWith(driver: driver, clearError: true)));
+    result.fold(
+      (failure) {
+        if (state.driver == null) {
+          emit(state.copyWith(errorMessage: failure.message));
+        }
+      },
+      (driver) {
+        if (SessionManager.isFreelance) FreelanceSession.update(driver);
+        emit(state.copyWith(driver: driver, clearError: true));
+      },
+    );
   }
 
   Future<void> refreshStats() async {

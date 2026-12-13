@@ -28,7 +28,9 @@ enum OrdersScope {
   final String value;
 }
 
-/// Every request of `api/TalabatDriver/*`.
+/// The requests both driver APIs share (`api/TalabatDriver/*` or
+/// `api/TalabatFreelanceDriver/*`, by [SessionManager.accountType]). The
+/// freelance-only ones are in `FreelanceApi`.
 ///
 /// Success envelope: `{ "message": "...", "data": ... }`. Errors are mapped
 /// by [ApiConsumer] (4xx messages are shown as is, 401/403 log out).
@@ -42,8 +44,9 @@ class DriverApi {
 
   // ---------------------------------------------------------------- Auth
 
-  /// `POST auth/sendOtp` *(public)*. 404: number not registered as a driver.
-  /// 429: too many requests.
+  /// `POST auth/sendOtp` *(public)*. Store driver: 404 when the number isn't
+  /// a driver. Freelance: 400 when it belongs to a store driver. 429: too many
+  /// requests.
   Future<Either<Failure, OtpArgs>> sendOtp(String phoneNumber) => _run(
     _api.post(
       DriverEndpoints.sendOtp,
@@ -56,12 +59,16 @@ class DriverApi {
         phoneNumber: phoneNumber,
         expiresInSeconds: parseInt(data['expiresInSeconds'], 300),
         resendAfterSeconds: parseInt(data['resendAfterSeconds'], 60),
+        // Only the freelance API sends it.
+        isRegistered: data['isRegistered'] != false,
+        devCode: parseString(data['devCode']),
       );
     },
   );
 
   /// `POST auth/login` *(public)*. Returns the driver with its `token`.
-  /// 400: wrong or expired code. 401: not registered, or suspended.
+  /// 400: wrong or expired code. 401: not registered, or suspended (the
+  /// message carries the reason).
   Future<Either<Failure, DriverModel>> login({
     required String phoneNumber,
     required String code,
@@ -174,6 +181,15 @@ class DriverApi {
   );
 
   // ------------------------------------------------------------- Helpers
+
+  static Map<String, dynamic> dataMap(Map<String, dynamic> body) =>
+      _dataMap(body);
+
+  /// Runs [request] and parses its body, mapping parse errors to a failure.
+  static Future<Either<Failure, T>> run<T>(
+    Future<Either<Failure, Map<String, dynamic>>> request,
+    T Function(Map<String, dynamic> body) parse,
+  ) => _run(request, parse);
 
   static Map<String, dynamic> _dataMap(Map<String, dynamic> body) {
     final data = body['data'];

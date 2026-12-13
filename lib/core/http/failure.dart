@@ -1,7 +1,10 @@
 abstract class Failure {
   final String message;
 
-  Failure(this.message);
+  /// HTTP status of the error response, when there was one.
+  final int? statusCode;
+
+  Failure(this.message, [this.statusCode]);
 }
 
 class AuthFailure extends Failure {
@@ -11,8 +14,11 @@ class AuthFailure extends Failure {
 class ValidationFailure extends Failure {
   final List<String> errors;
 
-  ValidationFailure({required String message, required this.errors})
-      : super(message);
+  ValidationFailure({
+    required String message,
+    required this.errors,
+    int? statusCode,
+  }) : super(message, statusCode);
 }
 
 class ConnectionFailure extends Failure {
@@ -56,14 +62,17 @@ class SyncAppFailure extends Failure {
 }
 
 class VerifyOTPFailure extends Failure {
-
-
-  VerifyOTPFailure(
-      {required String message})
-      : super(message);
+  VerifyOTPFailure({required String message}) : super(message);
 }
+
 class ParsingFailure extends Failure {
   ParsingFailure({required String message}) : super(message);
+}
+
+/// 409: e.g. a freelance driver accepting an order someone else took first.
+/// Not shown by ApiConsumer: the caller decides.
+class ConflictFailure extends Failure {
+  ConflictFailure({required String message}) : super(message, 409);
 }
 
 class NotFoundFailure extends Failure {
