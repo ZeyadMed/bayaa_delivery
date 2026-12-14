@@ -19,7 +19,7 @@ import 'driver_events.dart';
 ///
 /// The exact push payload isn't documented yet, so the type is read from
 /// `data.type` when sent, else guessed from the title ("طلب جديد" /
-/// "تم سحب طلب", and for freelance drivers "طلب توصيل متاح" and the account
+/// "تم سحب طلب" / "الطلب جاهز للاستلام", and for freelance drivers "طلب توصيل متاح" and the account
 /// status titles). The order id is read from `orderId`, `order_id` or `id`.
 abstract final class DriverPushHandler {
   static StreamSubscription<String>? _tokenRefreshSub;
@@ -79,6 +79,10 @@ abstract final class DriverPushHandler {
       case _PushType.newOrder:
         DriverEvents.emit(
           NewOrderAssigned(orderId: orderId, title: title, body: body),
+        );
+      case _PushType.orderReady:
+        DriverEvents.emit(
+          OrderReadyForPickup(orderId: orderId, message: body ?? title),
         );
       case _PushType.orderRemoved:
         DriverEvents.emit(
@@ -145,6 +149,9 @@ abstract final class DriverPushHandler {
       if (t.contains('طلب توصيل متاح')) return _PushType.availableOrder;
     }
     final type = (data['type'] ?? data['Type'] ?? '').toString().toLowerCase();
+    if (type.contains('ready') || t.contains('جاهز للاستلام')) {
+      return _PushType.orderReady;
+    }
     if (type.contains('unassign') ||
         type.contains('removed') ||
         type.contains('withdraw')) {
@@ -159,4 +166,11 @@ abstract final class DriverPushHandler {
   }
 }
 
-enum _PushType { accountStatus, availableOrder, newOrder, orderRemoved, other }
+enum _PushType {
+  accountStatus,
+  availableOrder,
+  newOrder,
+  orderReady,
+  orderRemoved,
+  other,
+}

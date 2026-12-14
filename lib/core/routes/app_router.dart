@@ -7,6 +7,7 @@ import 'package:bayaa_delivery/feature/auth/presentation/view/otp_screen.dart';
 import 'package:bayaa_delivery/feature/freelance/models/register_args.dart';
 import 'package:bayaa_delivery/feature/freelance/presentation/view/freelance_form_screen.dart';
 import 'package:bayaa_delivery/feature/freelance/presentation/view/freelance_status_screen.dart';
+import 'package:bayaa_delivery/feature/freelance/presentation/view/wallet_screen.dart';
 import 'package:bayaa_delivery/feature/freelance/services/freelance_session.dart';
 import 'package:bayaa_delivery/feature/order_details/presentation/view/order_details_screen.dart';
 import 'package:bayaa_delivery/feature/shared/models/order_model.dart';
@@ -102,6 +103,12 @@ class AppRouter {
       GoRoute(
         path: Routes.home,
         builder: (context, state) => const DriverShell(),
+      ),
+      GoRoute(
+        path: Routes.freelanceWallet,
+        redirect: (context, state) =>
+            SessionManager.isFreelance ? null : Routes.home,
+        builder: (context, state) => const WalletScreen(),
       ),
       GoRoute(
         path: '/order/:id',

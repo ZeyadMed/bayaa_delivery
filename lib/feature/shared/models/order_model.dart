@@ -2,14 +2,18 @@ import 'package:equatable/equatable.dart';
 
 import '../utils/formatters.dart';
 
-/// Order status as sent by the server. Only [pickUp] and [deliver] transitions
-/// are allowed for the driver.
+/// Order status as sent by the server:
+/// Pending → Accepted → Preparing → ReadyForPickup → OutForDelivery →
+/// Delivered, or Rejected / Cancelled. The driver only moves ReadyForPickup →
+/// OutForDelivery ("استلمت الطلب") and OutForDelivery → Delivered.
 enum OrderStatus {
   pending('Pending', 'في الانتظار'),
   accepted('Accepted', 'اتقبل'),
   preparing('Preparing', 'بيتجهز'),
+  readyForPickup('ReadyForPickup', 'جاهز للاستلام'),
   outForDelivery('OutForDelivery', 'خرج للتوصيل'),
   delivered('Delivered', 'تم التوصيل'),
+  rejected('Rejected', 'اترفض'),
   cancelled('Cancelled', 'اتلغى'),
   unknown('', 'غير معروف');
 
@@ -31,20 +35,35 @@ enum OrderStatus {
 }
 
 enum PaymentMethod {
-  cashOnDelivery('CashOnDelivery'),
-  wallet('Wallet'),
-  unknown('');
+  cashOnDelivery('CashOnDelivery', 'كاش عند الاستلام'),
+  wallet('Wallet', 'محفظة (مدفوع)'),
 
-  const PaymentMethod(this.apiValue);
+  /// Part from the customer's wallet, the rest cash on delivery.
+  walletAndCash('WalletAndCash', 'محفظة + الباقي كاش'),
+  unknown('', '-');
+
+  const PaymentMethod(this.apiValue, this.label);
 
   final String apiValue;
+  final String label;
 
   static PaymentMethod fromApi(dynamic value) {
-    final s = value?.toString().toLowerCase() ?? '';
+    final s = value?.toString().toLowerCase().replaceAll('_', '') ?? '';
     if (s == 'cashondelivery' || s == 'cash') return cashOnDelivery;
     if (s == 'wallet') return wallet;
+    if (s == 'walletandcash') return walletAndCash;
     return unknown;
   }
+}
+
+/// `cashToCollect` from the server; older responses without it fall back to
+/// the total for cash on delivery.
+double parseCashToCollect(Map<String, dynamic> json, PaymentMethod method) {
+  final value = parseDouble(json['cashToCollect']);
+  if (value != null) return value < 0 ? 0 : value;
+  return method == PaymentMethod.cashOnDelivery
+      ? parseDouble(json['total']) ?? 0
+      : 0;
 }
 
 class OrderItemModel extends Equatable {
@@ -96,9 +115,20 @@ class OrderModel extends Equatable {
   final double subTotal;
   final double deliveryFee;
   final double total;
+
+  /// Paid from the customer's wallet.
+  final double walletAmount;
+
+  /// What the driver collects in cash (0 when fully paid).
+  final double cashToCollect;
   final String? notes;
 
+  final DateTime? createdAt;
+  final DateTime? acceptedAt;
   final DateTime? assignedAt;
+
+  /// The store marked it ReadyForPickup.
+  final DateTime? readyAt;
   final DateTime? pickedUpAt;
   final DateTime? deliveredAt;
 
@@ -113,6 +143,8 @@ class OrderModel extends Equatable {
     required this.subTotal,
     required this.deliveryFee,
     required this.total,
+    this.walletAmount = 0,
+    this.cashToCollect = 0,
     this.storeLogoUrl,
     this.branchName,
     this.branchAddress,
@@ -126,56 +158,75 @@ class OrderModel extends Equatable {
     this.deliveryLongitude,
     this.distanceKm,
     this.notes,
+    this.createdAt,
+    this.acceptedAt,
     this.assignedAt,
+    this.readyAt,
     this.pickedUpAt,
     this.deliveredAt,
     this.items = const [],
   });
 
-  factory OrderModel.fromJson(Map<String, dynamic> json) => OrderModel(
-    id: parseInt(json['id']),
-    storeName: parseString(json['storeName']) ?? '',
-    storeLogoUrl: resolveImageUrl(parseString(json['storeLogoUrl'])),
-    branchName: parseString(json['branchName']),
-    branchAddress: parseString(json['branchAddress']),
-    branchPhone: parseString(json['branchPhone']),
-    branchLatitude: parseDouble(json['branchLatitude']),
-    branchLongitude: parseDouble(json['branchLongitude']),
-    status: OrderStatus.fromApi(json['status']),
-    rawStatus: json['status']?.toString() ?? '',
-    paymentMethod: PaymentMethod.fromApi(json['paymentMethod']),
-    clientName: parseString(json['clientName']),
-    clientPhone: parseString(json['clientPhone']),
-    deliveryAddress: parseString(json['deliveryAddress']),
-    deliveryLatitude: parseDouble(json['deliveryLatitude']),
-    deliveryLongitude: parseDouble(json['deliveryLongitude']),
-    distanceKm: parseDouble(json['distanceKm']),
-    subTotal: parseDouble(json['subTotal']) ?? 0,
-    deliveryFee: parseDouble(json['deliveryFee']) ?? 0,
-    total: parseDouble(json['total']) ?? 0,
-    notes: parseString(json['notes']),
-    assignedAt: parseApiDate(json['assignedAt']),
-    pickedUpAt: parseApiDate(json['pickedUpAt']),
-    deliveredAt: parseApiDate(json['deliveredAt']),
-    items: (json['items'] as List? ?? const [])
-        .whereType<Map>()
-        .map((e) => OrderItemModel.fromJson(Map<String, dynamic>.from(e)))
-        .toList(),
-  );
+  factory OrderModel.fromJson(Map<String, dynamic> json) {
+    final paymentMethod = PaymentMethod.fromApi(json['paymentMethod']);
+    return OrderModel(
+      id: parseInt(json['id']),
+      storeName: parseString(json['storeName']) ?? '',
+      storeLogoUrl: resolveImageUrl(parseString(json['storeLogoUrl'])),
+      branchName: parseString(json['branchName']),
+      branchAddress: parseString(json['branchAddress']),
+      branchPhone: parseString(json['branchPhone']),
+      branchLatitude: parseDouble(json['branchLatitude']),
+      branchLongitude: parseDouble(json['branchLongitude']),
+      status: OrderStatus.fromApi(json['status']),
+      rawStatus: json['status']?.toString() ?? '',
+      paymentMethod: paymentMethod,
+      clientName: parseString(json['clientName']),
+      clientPhone: parseString(json['clientPhone']),
+      deliveryAddress: parseString(json['deliveryAddress']),
+      deliveryLatitude: parseDouble(json['deliveryLatitude']),
+      deliveryLongitude: parseDouble(json['deliveryLongitude']),
+      distanceKm: parseDouble(json['distanceKm']),
+      subTotal: parseDouble(json['subTotal']) ?? 0,
+      deliveryFee: parseDouble(json['deliveryFee']) ?? 0,
+      total: parseDouble(json['total']) ?? 0,
+      walletAmount: parseDouble(json['walletAmount']) ?? 0,
+      cashToCollect: parseCashToCollect(json, paymentMethod),
+      notes: parseString(json['notes']),
+      createdAt: parseApiDate(json['createdAt']),
+      acceptedAt: parseApiDate(json['acceptedAt']),
+      assignedAt: parseApiDate(json['assignedAt']),
+      readyAt: parseApiDate(json['readyAt']),
+      pickedUpAt: parseApiDate(json['pickedUpAt']),
+      deliveredAt: parseApiDate(json['deliveredAt']),
+      items: (json['items'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => OrderItemModel.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+    );
+  }
 
-  bool get isCash => paymentMethod == PaymentMethod.cashOnDelivery;
+  /// The driver has cash to collect from the customer.
+  bool get isCash => cashToCollect > 0;
 
-  /// What the driver must collect from the customer.
-  double get amountToCollect => isCash ? total : 0;
+  /// What the driver must collect from the customer (`cashToCollect`).
+  double get amountToCollect => cashToCollect;
 
   String get statusLabel =>
       status == OrderStatus.unknown && rawStatus.isNotEmpty
       ? rawStatus
       : status.label;
 
-  /// `Accepted` or `Preparing` → OutForDelivery ("استلمت الطلب").
-  bool get canPickUp =>
+  /// `ReadyForPickup` → OutForDelivery ("استلمت الطلب"). The server refuses
+  /// pickup before the store marks the order ready.
+  bool get canPickUp => status == OrderStatus.readyForPickup;
+
+  /// The store is still preparing it: the driver waits for ReadyForPickup.
+  bool get isWaitingForStore =>
       status == OrderStatus.accepted || status == OrderStatus.preparing;
+
+  /// Freelance: "اعتذر عن الطلب" is allowed until pickup.
+  bool get canRelease => isWaitingForStore || canPickUp;
 
   /// `OutForDelivery` → Delivered ("تم التوصيل").
   bool get canDeliver => status == OrderStatus.outForDelivery;
@@ -206,8 +257,12 @@ class OrderModel extends Equatable {
     paymentMethod,
     deliveryAddress,
     total,
+    walletAmount,
+    cashToCollect,
     notes,
+    acceptedAt,
     assignedAt,
+    readyAt,
     pickedUpAt,
     deliveredAt,
     items,

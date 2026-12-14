@@ -83,6 +83,10 @@ class HomeScreen extends StatelessWidget {
                           StatsGrid(
                             stats: home.stats,
                             activeOrders: activeOrders,
+                            showEarnings: SessionManager.isFreelance,
+                            onWalletTap: SessionManager.isFreelance
+                                ? () => context.push(Routes.freelanceWallet)
+                                : null,
                           ),
                         ],
                       );

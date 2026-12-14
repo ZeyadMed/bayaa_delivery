@@ -13,6 +13,7 @@ import '../../shared/models/paged_result.dart';
 import '../../shared/utils/formatters.dart';
 import '../models/available_order_model.dart';
 import '../models/freelance_document.dart';
+import '../models/wallet_model.dart';
 
 /// The requests only the freelance API has (`api/TalabatFreelanceDriver/*`).
 /// Auth, profile, availability, location, stats and my orders are shared
@@ -123,6 +124,18 @@ class FreelanceApi {
   Future<Either<Failure, String?>> releaseOrder(int orderId) => DriverApi.run(
     _api.post(DriverEndpoints.releaseOrder(orderId)),
     (body) => parseString(body['message']),
+  );
+
+  /// `GET wallet?page&pageSize`: the balance and its movements, newest first.
+  Future<Either<Failure, WalletModel>> getWallet({
+    int page = 1,
+    int pageSize = 20,
+  }) => DriverApi.run(
+    _api.get(
+      DriverEndpoints.wallet,
+      queryParameters: {'page': page, 'pageSize': pageSize},
+    ),
+    (body) => WalletModel.fromJson(DriverApi.dataMap(body)),
   );
 
   static Future<Map<String, MultipartFile>> _files(

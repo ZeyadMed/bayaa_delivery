@@ -240,7 +240,8 @@ class _Distance extends StatelessWidget {
   }
 }
 
-/// "حصّل X جنيه" for cash on delivery, "مدفوع" otherwise.
+/// "حصّل X جنيه" when there is cash to collect (`cashToCollect`),
+/// "مدفوع - متحصّلش حاجة" otherwise.
 class _PaymentPill extends StatelessWidget {
   const _PaymentPill({required this.order});
 
@@ -266,7 +267,9 @@ class _PaymentPill extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            cash ? 'حصّل ${order.total.toStringAsFixed(2)} جنيه' : 'مدفوع',
+            cash
+                ? 'حصّل ${order.cashToCollect.toStringAsFixed(2)} جنيه'
+                : 'مدفوع - متحصّلش حاجة',
             style: TextStyle(
               color: color,
               fontWeight: FontWeight.w800,

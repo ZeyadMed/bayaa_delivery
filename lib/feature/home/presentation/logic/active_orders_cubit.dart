@@ -175,6 +175,19 @@ class ActiveOrdersCubit extends Cubit<ActiveOrdersState> {
         load(silent: true);
       case NewOrderAssigned() || OrdersChanged():
         load(silent: true);
+      case OrderReadyForPickup(:final orderId, :final message):
+        emit(
+          state.copyWith(
+            notice:
+                message ??
+                (orderId != null
+                    ? 'الطلب #$orderId جاهز للاستلام'
+                    : 'طلب جاهز للاستلام'),
+            noticeIsWarning: false,
+            noticeTick: state.noticeTick + 1,
+          ),
+        );
+        load(silent: true);
       case ProfileChanged() ||
           AvailableOrdersChanged() ||
           ShowAvailableOrders():

@@ -167,6 +167,10 @@ class _OrderBody extends StatelessWidget {
           _CollectBanner(order: order)
         else if (!order.isCash)
           const _PaidBanner(),
+        if (order.status == OrderStatus.readyForPickup) ...[
+          const SizedBox(height: 12),
+          const _ReadyBanner(),
+        ],
         const SizedBox(height: 12),
         OrderMap(order: order),
         if (order.hasBranchLocation || order.hasDeliveryLocation)
@@ -294,9 +298,41 @@ class _PaidBanner extends StatelessWidget {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'الطلب مدفوع من المحفظة، مش هتحصّل أي فلوس',
+              'مدفوع - متحصّلش حاجة من العميل',
               style: TextStyle(
                 color: DriverColors.paid,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "الطلب جاهز للاستلام": the store is done, go pick it up.
+class _ReadyBanner extends StatelessWidget {
+  const _ReadyBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.teal.shade50,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.teal.shade200),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.shopping_bag_outlined, color: Colors.teal.shade700),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'الطلب جاهز للاستلام، روح استلمه من الفرع',
+              style: TextStyle(
+                color: Colors.teal.shade700,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -506,14 +542,16 @@ class _PaymentSection extends StatelessWidget {
           _row('التوصيل', formatMoney(order.deliveryFee)),
           const Divider(height: 16),
           _row('الإجمالي', formatMoney(order.total), bold: true),
+          if (order.walletAmount > 0)
+            _row('مدفوع من المحفظة', formatMoney(order.walletAmount)),
           _row(
-            'طريقة الدفع',
+            'هتحصّله كاش',
             order.isCash
-                ? 'كاش عند الاستلام'
-                : order.paymentMethod == PaymentMethod.wallet
-                ? 'محفظة (مدفوع)'
-                : '-',
+                ? formatMoney(order.amountToCollect)
+                : 'مدفوع - متحصّلش حاجة',
+            bold: order.isCash,
           ),
+          _row('طريقة الدفع', order.paymentMethod.label),
         ],
       ),
     );
@@ -574,10 +612,14 @@ class _TimelineSection extends StatelessWidget {
       title: 'مراحل الطلب',
       child: Column(
         children: [
+          if (order.createdAt != null) step('اتعمل الطلب', order.createdAt),
+          if (order.acceptedAt != null)
+            step('المحل قبل الطلب', order.acceptedAt),
           step(
             SessionManager.isFreelance ? 'قبلته' : 'اتبعتلك',
             order.assignedAt,
           ),
+          step('جاهز للاستلام', order.readyAt),
           step('استلمته من الفرع', order.pickedUpAt),
           step('اتسلّم للعميل', order.deliveredAt),
         ],

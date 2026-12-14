@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/http/failure.dart';
 import '../../../../core/local/session_manager.dart';
 import '../../../../core/service_locator/service_locator.dart';
+import '../../../../extensions/context_extension.dart';
+import '../../../../main.dart' show navigatorKey;
 import '../../../freelance/data/freelance_api.dart';
 import '../../../shared/data/driver_api.dart';
 import '../../../shared/models/order_model.dart';
@@ -86,6 +88,9 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
     _eventsSub = DriverEvents.stream.listen((event) {
       if (event is OrderRemoved && event.orderId == orderId) {
         _markRemoved(event.message);
+      } else if (event is OrderReadyForPickup &&
+          (event.orderId == null || event.orderId == orderId)) {
+        load();
       }
     });
   }
@@ -133,6 +138,8 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
           _markRemoved(null, notify: true);
           return;
         }
+        // 409: the order changed on the server. ApiConsumer doesn't show it.
+        if (failure is ConflictFailure) _showError(failure.message);
         // 400 (transition not allowed...) was already shown by ApiConsumer;
         // reload, the status may have changed on the server.
         emit(state.copyWith(isUpdating: false));
@@ -164,7 +171,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
   /// Freelance: "اعتذر عن الطلب", before pickup only (400 after).
   Future<void> release() async {
     final order = state.order;
-    if (order == null || !order.canPickUp || state.isUpdating) return;
+    if (order == null || !order.canRelease || state.isUpdating) return;
     emit(state.copyWith(isUpdating: true, clearError: true));
     final result = await getIt<FreelanceApi>().releaseOrder(orderId);
     if (isClosed) return;
@@ -174,6 +181,7 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
           _markRemoved(null, notify: true);
           return;
         }
+        if (failure is ConflictFailure) _showError(failure.message);
         // 400 (already picked up) was shown by ApiConsumer.
         emit(state.copyWith(isUpdating: false));
         await load();
@@ -191,6 +199,9 @@ class OrderDetailsCubit extends Cubit<OrderDetailsState> {
       },
     );
   }
+
+  static void _showError(String message) =>
+      navigatorKey.currentContext?.showErrorMessage(message);
 
   void _markRemoved(String? message, {bool notify = false}) {
     if (state.removedMessage != null) return;

@@ -26,6 +26,9 @@ class AvailableOrderModel extends Equatable {
   final PaymentMethod paymentMethod;
   final double deliveryFee;
   final double total;
+
+  /// What the driver collects in cash (0 when fully paid).
+  final double cashToCollect;
   final int itemsCount;
   final DateTime? createdAt;
 
@@ -36,6 +39,7 @@ class AvailableOrderModel extends Equatable {
     required this.paymentMethod,
     required this.deliveryFee,
     required this.total,
+    this.cashToCollect = 0,
     this.storeLogoUrl,
     this.branchName,
     this.branchAddress,
@@ -50,29 +54,33 @@ class AvailableOrderModel extends Equatable {
     this.createdAt,
   });
 
-  factory AvailableOrderModel.fromJson(Map<String, dynamic> json) =>
-      AvailableOrderModel(
-        id: parseInt(json['id']),
-        storeName: parseString(json['storeName']) ?? '',
-        storeLogoUrl: resolveImageUrl(parseString(json['storeLogoUrl'])),
-        branchName: parseString(json['branchName']),
-        branchAddress: parseString(json['branchAddress']),
-        branchLatitude: parseDouble(json['branchLatitude']),
-        branchLongitude: parseDouble(json['branchLongitude']),
-        deliveryAddress: parseString(json['deliveryAddress']),
-        deliveryLatitude: parseDouble(json['deliveryLatitude']),
-        deliveryLongitude: parseDouble(json['deliveryLongitude']),
-        distanceKm: parseDouble(json['distanceKm']),
-        pickupDistanceKm: parseDouble(json['pickupDistanceKm']),
-        status: OrderStatus.fromApi(json['status']),
-        paymentMethod: PaymentMethod.fromApi(json['paymentMethod']),
-        deliveryFee: parseDouble(json['deliveryFee']) ?? 0,
-        total: parseDouble(json['total']) ?? 0,
-        itemsCount: parseInt(json['itemsCount']),
-        createdAt: parseApiDate(json['createdAt']),
-      );
+  factory AvailableOrderModel.fromJson(Map<String, dynamic> json) {
+    final paymentMethod = PaymentMethod.fromApi(json['paymentMethod']);
+    return AvailableOrderModel(
+      id: parseInt(json['id']),
+      storeName: parseString(json['storeName']) ?? '',
+      storeLogoUrl: resolveImageUrl(parseString(json['storeLogoUrl'])),
+      branchName: parseString(json['branchName']),
+      branchAddress: parseString(json['branchAddress']),
+      branchLatitude: parseDouble(json['branchLatitude']),
+      branchLongitude: parseDouble(json['branchLongitude']),
+      deliveryAddress: parseString(json['deliveryAddress']),
+      deliveryLatitude: parseDouble(json['deliveryLatitude']),
+      deliveryLongitude: parseDouble(json['deliveryLongitude']),
+      distanceKm: parseDouble(json['distanceKm']),
+      pickupDistanceKm: parseDouble(json['pickupDistanceKm']),
+      status: OrderStatus.fromApi(json['status']),
+      paymentMethod: paymentMethod,
+      deliveryFee: parseDouble(json['deliveryFee']) ?? 0,
+      total: parseDouble(json['total']) ?? 0,
+      cashToCollect: parseCashToCollect(json, paymentMethod),
+      itemsCount: parseInt(json['itemsCount']),
+      createdAt: parseApiDate(json['createdAt']),
+    );
+  }
 
-  bool get isCash => paymentMethod == PaymentMethod.cashOnDelivery;
+  /// The driver has cash to collect from the customer.
+  bool get isCash => cashToCollect > 0;
 
   bool get hasBranchLocation =>
       branchLatitude != null && branchLongitude != null;
@@ -96,6 +104,7 @@ class AvailableOrderModel extends Equatable {
     pickupDistanceKm,
     deliveryFee,
     total,
+    cashToCollect,
     itemsCount,
   ];
 }

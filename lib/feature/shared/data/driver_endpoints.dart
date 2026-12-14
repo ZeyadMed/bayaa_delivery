@@ -33,6 +33,7 @@ abstract final class DriverEndpoints {
   static const String register = '$_freelance/register';
   static const String documents = '$_freelance/documents';
   static const String availableOrders = '$_freelance/orders/available';
+  static const String wallet = '$_freelance/wallet';
   static String acceptOrder(int orderId) =>
       '$_freelance/orders/$orderId/accept';
   static String releaseOrder(int orderId) =>

@@ -4,12 +4,24 @@ import '../../../../shared/models/driver_stats_model.dart';
 import '../../../../shared/utils/formatters.dart';
 import '../../../../shared/widgets/driver_colors.dart';
 
-/// Active orders, delivered today, cash to collect, cash collected today.
+/// Active orders, delivered today, cash to collect, cash collected today
+/// (cash part of the orders only). Freelance: also today's earnings and the
+/// wallet balance.
 class StatsGrid extends StatelessWidget {
-  const StatsGrid({super.key, required this.stats, required this.activeOrders});
+  const StatsGrid({
+    super.key,
+    required this.stats,
+    required this.activeOrders,
+    this.showEarnings = false,
+    this.onWalletTap,
+  });
 
   final DriverStatsModel? stats;
   final int activeOrders;
+
+  /// Freelance: earnings + balance row.
+  final bool showEarnings;
+  final VoidCallback? onWalletTap;
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +74,45 @@ class StatsGrid extends StatelessWidget {
             ),
           ],
         ),
+        if (showEarnings) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _StatTile(
+                  icon: Icons.trending_up,
+                  label: 'ربحك النهارده',
+                  hint: s == null
+                      ? null
+                      : 'الشهر ده ${formatMoney(s.monthEarnings)}',
+                  value: v((s) => formatMoney(s.todayEarnings)),
+                  color: DriverColors.available,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GestureDetector(
+                  onTap: onWalletTap,
+                  child: _StatTile(
+                    icon: Icons.account_balance_outlined,
+                    label: 'رصيدك',
+                    hint: s == null
+                        ? null
+                        : s.balance < 0
+                        ? 'عليك للمنصة'
+                        : s.balance > 0
+                        ? 'ليك عند المنصة'
+                        : 'متقفل',
+                    value: v((s) => formatMoney(s.balance.abs())),
+                    color: (s?.balance ?? 0) < 0
+                        ? DriverColors.danger
+                        : DriverColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

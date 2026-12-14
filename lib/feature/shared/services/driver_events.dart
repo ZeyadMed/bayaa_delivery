@@ -20,6 +20,15 @@ class NewOrderAssigned extends DriverEvent {
   const NewOrderAssigned({this.orderId, this.title, this.body});
 }
 
+/// Push "الطلب جاهز للاستلام": the store marked the order ReadyForPickup, so
+/// the driver can pick it up now.
+class OrderReadyForPickup extends DriverEvent {
+  final int? orderId;
+  final String? message;
+
+  const OrderReadyForPickup({this.orderId, this.message});
+}
+
 /// Push "تم سحب طلب" or a 404 on an order: the order is no longer with the
 /// driver (reassigned by the owner).
 class OrderRemoved extends DriverEvent {

@@ -11,7 +11,9 @@ import '../../../../extensions/context_extension.dart';
 import '../../../freelance/models/freelance_document.dart';
 import '../../../home/presentation/logic/home_cubit.dart';
 import '../../../shared/data/driver_api.dart';
+import '../../../freelance/models/wallet_model.dart';
 import '../../../shared/models/driver_model.dart';
+import '../../../shared/models/driver_stats_model.dart';
 import '../../../shared/utils/formatters.dart';
 import '../../../shared/widgets/driver_colors.dart';
 import '../../../shared/widgets/state_views.dart';
@@ -83,7 +85,15 @@ class _ProfileView extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 children: [
                   _AvatarHeader(driver: driver),
+                  if (home.stats != null) ...[
+                    const SizedBox(height: 6),
+                    _RatingRow(stats: home.stats!),
+                  ],
                   const SizedBox(height: 16),
+                  if (SessionManager.isFreelance && home.stats != null) ...[
+                    _WalletSection(stats: home.stats!),
+                    const SizedBox(height: 12),
+                  ],
                   SectionCard(
                     title: 'بياناتي',
                     child: Column(
@@ -287,6 +297,96 @@ class _AvatarHeader extends StatelessWidget {
             style: TextStyle(color: DriverColors.danger),
           ),
       ],
+    );
+  }
+}
+
+/// "★ 4.6 (23 تقييم)" or "لسه مفيش تقييمات".
+class _RatingRow extends StatelessWidget {
+  const _RatingRow({required this.stats});
+
+  final DriverStatsModel stats;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!stats.hasRatings) {
+      return const Text(
+        'لسه مفيش تقييمات',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 12.5, color: DriverColors.muted),
+      );
+    }
+    final rating = stats.averageRating;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 1; i <= 5; i++)
+          Icon(
+            rating >= i
+                ? Icons.star_rounded
+                : rating >= i - .5
+                ? Icons.star_half_rounded
+                : Icons.star_outline_rounded,
+            size: 20,
+            color: Colors.amber.shade700,
+          ),
+        const SizedBox(width: 6),
+        Text(
+          rating.toStringAsFixed(1),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          '(${stats.ratingsCount} تقييم)',
+          style: const TextStyle(fontSize: 12.5, color: DriverColors.muted),
+        ),
+      ],
+    );
+  }
+}
+
+/// Freelance: balance + earnings, opens the wallet.
+class _WalletSection extends StatelessWidget {
+  const _WalletSection({required this.stats});
+
+  final DriverStatsModel stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final owes = stats.balance < 0;
+    return SectionCard(
+      title: 'المحفظة',
+      trailing: TextButton(
+        onPressed: () => context.push(Routes.freelanceWallet),
+        child: const Text('الحركات'),
+      ),
+      child: Column(
+        children: [
+          _InfoRow(
+            icon: Icons.account_balance_outlined,
+            label: 'الرصيد',
+            value: walletBalanceLabel(stats.balance),
+          ),
+          _InfoRow(
+            icon: Icons.trending_up,
+            label: 'ربح النهارده',
+            value: formatMoney(stats.todayEarnings),
+          ),
+          _InfoRow(
+            icon: Icons.calendar_month_outlined,
+            label: 'ربح الشهر',
+            value: formatMoney(stats.monthEarnings),
+          ),
+          if (owes)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'سلّم الكاش اللي معاك للمنصة عشان رصيدك يتقفل.',
+                style: TextStyle(fontSize: 12, color: DriverColors.danger),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

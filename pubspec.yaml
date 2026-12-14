@@ -2,7 +2,7 @@ name: bayaa_delivery
 description: "Bayaa Delivery driver app."
 publish_to: 'none'
 
-version: 1.0.0+2
+version: 1.0.1+2
 
 environment:
   sdk: ^3.13.2

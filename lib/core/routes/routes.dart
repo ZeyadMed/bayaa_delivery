@@ -15,6 +15,9 @@ class Routes {
   static const String freelanceDocuments = '/freelance/documents';
   static const String freelanceSuspended = '/freelance/suspended';
 
+  /// Freelance wallet (Approved accounts).
+  static const String freelanceWallet = '/freelance/wallet';
+
   // Initial routes
   static const String splash = '/';
   static const String welcome = '/welcome';

@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../shared/models/order_model.dart';
 import '../../../../shared/widgets/driver_colors.dart';
 
-/// The single main action, by status: "استلمت الطلب" then "تم التوصيل".
+/// The single main action, by status: "استلمت الطلب" (once the store marks
+/// it ReadyForPickup) then "تم التوصيل".
 class OrderActionBar extends StatelessWidget {
   const OrderActionBar({
     super.key,
@@ -38,7 +39,7 @@ class OrderActionBar extends StatelessWidget {
         'تم التوصيل',
         order.isCash
             ? 'اتأكد إنك حصّلت الفلوس من العميل'
-            : 'الطلب مدفوع، سلّمه للعميل بس',
+            : 'مدفوع - متحصّلش حاجة، سلّمه للعميل بس',
         Icons.task_alt,
         DriverColors.available,
       ),
@@ -47,6 +48,12 @@ class OrderActionBar extends StatelessWidget {
         'الطلب اتسلّم للعميل',
         Icons.check_circle,
         DriverColors.available,
+      ),
+      _ when order.isWaitingForStore => (
+        null,
+        'المحل بيجهّز الطلب، هيوصلك إشعار أول ما يبقى جاهز للاستلام',
+        Icons.soup_kitchen_outlined,
+        DriverColors.warning,
       ),
       _ when order.status == OrderStatus.pending => (
         null,
@@ -136,7 +143,7 @@ class OrderActionBar extends StatelessWidget {
                 ),
               ),
             ),
-          if (onRelease != null && order.canPickUp)
+          if (onRelease != null && order.canRelease)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: TextButton.icon(
