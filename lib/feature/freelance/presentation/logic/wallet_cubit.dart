@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../shared/services/driver_events.dart';
 import '../../data/freelance_api.dart';
 import '../../models/wallet_model.dart';
 
@@ -56,9 +59,15 @@ class WalletState extends Equatable {
 
 /// Freelance wallet: balance + paginated movements (`GET wallet`).
 class WalletCubit extends Cubit<WalletState> {
-  WalletCubit(this._api) : super(const WalletState());
+  WalletCubit(this._api) : super(const WalletState()) {
+    // FreelanceBalanceUpdated push (admin settlement), or a delivery.
+    _eventsSub = DriverEvents.stream.listen((event) {
+      if (event is WalletChanged || event is OrderDelivered) refresh();
+    });
+  }
 
   final FreelanceApi _api;
+  late final StreamSubscription<DriverEvent> _eventsSub;
 
   static const int _pageSize = 20;
 
@@ -106,5 +115,11 @@ class WalletCubit extends Cubit<WalletState> {
         ),
       );
     });
+  }
+
+  @override
+  Future<void> close() {
+    _eventsSub.cancel();
+    return super.close();
   }
 }

@@ -86,7 +86,7 @@ class AvailableOrdersState extends Equatable {
 
 /// Freelance "طلبات متاحة": open orders near the driver. Polls every
 /// [pollInterval] while the app is in the foreground and the driver is
-/// available, and reloads on the "طلب توصيل متاح" push. The first driver to
+/// available, and reloads on the FreelanceOrderAvailable push. The first driver to
 /// accept gets the order.
 class AvailableOrdersCubit extends Cubit<AvailableOrdersState> {
   AvailableOrdersCubit(this._api, this._tracker)

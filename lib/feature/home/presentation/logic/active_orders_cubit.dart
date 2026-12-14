@@ -189,6 +189,7 @@ class ActiveOrdersCubit extends Cubit<ActiveOrdersState> {
         );
         load(silent: true);
       case ProfileChanged() ||
+          WalletChanged() ||
           AvailableOrdersChanged() ||
           ShowAvailableOrders():
         break;

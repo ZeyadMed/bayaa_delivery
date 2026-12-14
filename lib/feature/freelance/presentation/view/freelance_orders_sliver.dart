@@ -15,7 +15,7 @@ import '../logic/available_orders_cubit.dart';
 import 'widget/available_order_card.dart';
 
 /// Freelance home, under the stats: the "طلبات متاحة" / "طلباتي" tabs.
-/// Opens "طلبات متاحة" on a tapped "طلب توصيل متاح" push.
+/// Opens "طلبات متاحة" on a tapped FreelanceOrderAvailable push.
 class FreelanceOrdersSliver extends StatefulWidget {
   const FreelanceOrdersSliver({super.key});
 

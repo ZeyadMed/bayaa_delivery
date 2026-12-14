@@ -14,25 +14,69 @@ import '../data/driver_api.dart';
 import '../utils/formatters.dart';
 import 'driver_events.dart';
 
+/// `data.type` of a driver push (see the backend's push contract). Every
+/// push carries `type` and `userType`; `orderId`, `status`, `amount`,
+/// `balance`, `statusReason` and `transactionType` only when relevant.
+enum DriverPushType {
+  /// The store assigned the order to its driver, or the admin assigned it to
+  /// a freelance driver.
+  orderAssigned('DriverOrderAssigned'),
+
+  /// The store / admin took the order back.
+  orderUnassigned('DriverOrderUnassigned'),
+  orderReadyForPickup('OrderReadyForPickup'),
+
+  /// The admin cancelled the order while the driver had it.
+  orderCancelled('OrderCancelled'),
+
+  /// Freelance: an order near the driver is open.
+  freelanceOrderAvailable('FreelanceOrderAvailable'),
+  freelanceAccountApproved('FreelanceAccountApproved'),
+  freelanceAccountRejected('FreelanceAccountRejected'),
+  freelanceAccountSuspended('FreelanceAccountSuspended'),
+  freelanceAccountReactivated('FreelanceAccountReactivated'),
+
+  /// Freelance: the admin recorded a settlement (signed `amount`, `balance`).
+  freelanceBalanceUpdated('FreelanceBalanceUpdated'),
+
+  /// A type this version doesn't know, or a push for another account type:
+  /// the notification is shown, with no action.
+  unknown('');
+
+  const DriverPushType(this.apiValue);
+
+  final String apiValue;
+
+  bool get isAccountStatus =>
+      this == freelanceAccountApproved ||
+      this == freelanceAccountRejected ||
+      this == freelanceAccountSuspended ||
+      this == freelanceAccountReactivated;
+
+  /// Reads `data.type`, ignoring pushes whose `userType` isn't [userType]
+  /// (the logged-in account's API base).
+  static DriverPushType parse(Map<String, dynamic> data, {String? userType}) {
+    final pushUserType = data['userType']?.toString();
+    if (userType != null &&
+        pushUserType != null &&
+        pushUserType.toLowerCase() != userType.toLowerCase()) {
+      return unknown;
+    }
+    final type = data['type']?.toString().toLowerCase() ?? '';
+    for (final t in values) {
+      if (t != unknown && t.apiValue.toLowerCase() == type) return t;
+    }
+    return unknown;
+  }
+}
+
 /// Turns FCM pushes into [DriverEvents] and keeps the server's device token
-/// up to date.
-///
-/// The exact push payload isn't documented yet, so the type is read from
-/// `data.type` when sent, else guessed from the title ("طلب جديد" /
-/// "تم سحب طلب" / "الطلب جاهز للاستلام", and for freelance drivers "طلب توصيل متاح" and the account
-/// status titles). The order id is read from `orderId`, `order_id` or `id`.
+/// up to date. The push is recognised by `data.type` only (the title and
+/// body are Arabic text for display).
 abstract final class DriverPushHandler {
   static StreamSubscription<String>? _tokenRefreshSub;
 
   static bool get _firebaseReady => Firebase.apps.isNotEmpty;
-
-  /// Freelance account status pushes: refresh the profile and route.
-  static const List<String> _accountStatusTitles = [
-    'تم قبول حسابك',
-    'تم رفض طلب التسجيل',
-    'تم إيقاف حسابك',
-    'تم تفعيل حسابك',
-  ];
 
   /// `PUT deviceToken` with the current FCM token. Call after every login and
   /// on app start when logged in. Does nothing if Firebase isn't configured.
@@ -62,6 +106,9 @@ abstract final class DriverPushHandler {
     }
   }
 
+  static DriverPushType _type(Map<String, dynamic> data) =>
+      DriverPushType.parse(data, userType: SessionManager.accountType.apiBase);
+
   /// A push received while the app is open: refresh right away.
   static void onForegroundMessage(
     Map<String, dynamic> data, {
@@ -70,59 +117,77 @@ abstract final class DriverPushHandler {
   }) {
     if (!SessionManager.isLoggedIn) return;
     final orderId = _orderId(data);
-    switch (_type(data, title)) {
-      case _PushType.accountStatus:
+    final type = _type(data);
+    switch (type) {
+      case _ when type.isAccountStatus:
         FreelanceSession.refreshAndRoute();
         DriverEvents.emit(const ProfileChanged());
-      case _PushType.availableOrder:
+      case DriverPushType.freelanceOrderAvailable:
         DriverEvents.emit(const AvailableOrdersChanged());
-      case _PushType.newOrder:
+      case DriverPushType.orderAssigned:
         DriverEvents.emit(
           NewOrderAssigned(orderId: orderId, title: title, body: body),
         );
-      case _PushType.orderReady:
+      case DriverPushType.orderReadyForPickup:
         DriverEvents.emit(
           OrderReadyForPickup(orderId: orderId, message: body ?? title),
         );
-      case _PushType.orderRemoved:
+      case DriverPushType.orderUnassigned:
         DriverEvents.emit(
           OrderRemoved(
             orderId: orderId,
             message:
                 body ??
-                title ??
                 (SessionManager.isFreelance
                     ? 'طلب اتشال من طلباتك'
                     : 'المحل سحب طلب منك'),
           ),
         );
-      case _PushType.other:
-        DriverEvents.emit(const OrdersChanged());
+      case DriverPushType.orderCancelled:
+        DriverEvents.emit(
+          OrderRemoved(
+            orderId: orderId,
+            message:
+                body ??
+                (orderId != null ? 'الطلب #$orderId اتلغى' : 'طلب اتلغى'),
+          ),
+        );
+      case DriverPushType.freelanceBalanceUpdated:
+        DriverEvents.emit(const WalletChanged());
+      case _:
+        // Unknown type: the notification is shown, nothing else.
+        break;
     }
   }
 
   /// The driver tapped a notification. Returns true when handled.
   static bool onNotificationOpened(Map<String, dynamic> data) {
     if (!SessionManager.isLoggedIn) return false;
-    final title = data['_title']?.toString();
-    final type = _type(data, title);
-    if (type == _PushType.accountStatus) {
-      FreelanceSession.refreshAndRoute();
-      DriverEvents.emit(const ProfileChanged());
-      return true;
-    }
-    // Not Approved (yet): the home redirect sends it to the status screen.
-    if (type == _PushType.availableOrder) {
-      DriverEvents.emit(const AvailableOrdersChanged());
-      AppRouter.router.go(Routes.home);
-      DriverEvents.emit(const ShowAvailableOrders());
-      return true;
-    }
+    final type = _type(data);
     final orderId = _orderId(data);
-    DriverEvents.emit(const OrdersChanged());
-    AppRouter.router.go(Routes.home);
-    if (orderId != null && type != _PushType.orderRemoved) {
-      AppRouter.router.push(Routes.orderDetails(orderId));
+    final router = AppRouter.router;
+    switch (type) {
+      case DriverPushType.unknown:
+        return false;
+      case _ when type.isAccountStatus:
+        FreelanceSession.refreshAndRoute();
+        DriverEvents.emit(const ProfileChanged());
+      case DriverPushType.freelanceOrderAvailable:
+        // Not Approved (yet): the home redirect sends it to the status screen.
+        DriverEvents.emit(const AvailableOrdersChanged());
+        router.go(Routes.home);
+        DriverEvents.emit(const ShowAvailableOrders());
+      case DriverPushType.freelanceBalanceUpdated:
+        DriverEvents.emit(const WalletChanged());
+        router.go(Routes.home);
+        router.push(Routes.freelanceWallet);
+      case DriverPushType.orderUnassigned || DriverPushType.orderCancelled:
+        DriverEvents.emit(const OrdersChanged());
+        router.go(Routes.home);
+      case _:
+        DriverEvents.emit(const OrdersChanged());
+        router.go(Routes.home);
+        if (orderId != null) router.push(Routes.orderDetails(orderId));
     }
     return true;
   }
@@ -133,44 +198,7 @@ abstract final class DriverPushHandler {
   }
 
   static int? _orderId(Map<String, dynamic> data) {
-    for (final key in const ['orderId', 'order_id', 'OrderId', 'id']) {
-      final id = parseInt(data[key], -1);
-      if (id > 0) return id;
-    }
-    return null;
+    final id = parseInt(data['orderId'], -1);
+    return id > 0 ? id : null;
   }
-
-  static _PushType _type(Map<String, dynamic> data, String? title) {
-    final t = title ?? '';
-    // Freelance titles first: "طلب توصيل متاح" must not be read as a
-    // generic "new order" from the type field.
-    if (SessionManager.isFreelance) {
-      if (_accountStatusTitles.any(t.contains)) return _PushType.accountStatus;
-      if (t.contains('طلب توصيل متاح')) return _PushType.availableOrder;
-    }
-    final type = (data['type'] ?? data['Type'] ?? '').toString().toLowerCase();
-    if (type.contains('ready') || t.contains('جاهز للاستلام')) {
-      return _PushType.orderReady;
-    }
-    if (type.contains('unassign') ||
-        type.contains('removed') ||
-        type.contains('withdraw')) {
-      return _PushType.orderRemoved;
-    }
-    if (type.contains('assign') || type.contains('new')) {
-      return _PushType.newOrder;
-    }
-    if (t.contains('سحب')) return _PushType.orderRemoved;
-    if (t.contains('طلب جديد')) return _PushType.newOrder;
-    return _PushType.other;
-  }
-}
-
-enum _PushType {
-  accountStatus,
-  availableOrder,
-  newOrder,
-  orderReady,
-  orderRemoved,
-  other,
 }

@@ -59,12 +59,17 @@ class ProfileChanged extends DriverEvent {
   const ProfileChanged();
 }
 
-/// Freelance push "طلب توصيل متاح": reload the available orders.
+/// Freelance push FreelanceBalanceUpdated: reload the stats and the wallet.
+class WalletChanged extends DriverEvent {
+  const WalletChanged();
+}
+
+/// Freelance push FreelanceOrderAvailable: reload the available orders.
 class AvailableOrdersChanged extends DriverEvent {
   const AvailableOrdersChanged();
 }
 
-/// Freelance: open the "طلبات متاحة" tab (a "طلب توصيل متاح" push was tapped).
+/// Freelance: open the "طلبات متاحة" tab (a FreelanceOrderAvailable push was tapped).
 class ShowAvailableOrders extends DriverEvent {
   const ShowAvailableOrders();
 }

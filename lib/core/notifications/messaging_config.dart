@@ -33,7 +33,7 @@ abstract final class MessagingConfig {
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'high_importance_channel',
     'إشعارات الطلبات',
-    description: 'طلبات جديدة وطلبات اتسحبت منك',
+    description: 'طلبات جديدة، طلبات جاهزة للاستلام، وحالة حسابك',
     importance: Importance.max,
   );
 
@@ -111,7 +111,7 @@ abstract final class MessagingConfig {
 
   static Future<void> _onForegroundMessage(RemoteMessage message) async {
     logger('Foreground push: ${message.data}');
-    // "طلب جديد" / "تم سحب طلب": refresh the orders right away.
+    // By `data.type`: refresh the orders / account right away.
     DriverPushHandler.onForegroundMessage(
       message.data,
       title: message.notification?.title,

@@ -83,7 +83,8 @@ class HomeCubit extends Cubit<HomeState> {
             OrderRemoved() ||
             OrderDelivered() ||
             OrderReleased() ||
-            OrderReadyForPickup():
+            OrderReadyForPickup() ||
+            WalletChanged():
           refreshStats();
       }
     });
